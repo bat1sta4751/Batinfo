@@ -1,0 +1,43 @@
+name: CI & Release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run unit tests & build release packages
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') {
+            $env:GITHUB_REF -replace '^refs/tags/v', ''
+          } else {
+            (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build-release.ps1 -Version $version
+          echo "RELEASE_VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Batinfo v${{ env.RELEASE_VERSION }}
+          generate_release_notes: true
+          files: |
+            release/v${{ env.RELEASE_VERSION }}/Installer/Batinfo-${{ env.RELEASE_VERSION }}-Setup.exe
+            release/v${{ env.RELEASE_VERSION }}/Batinfo-${{ env.RELEASE_VERSION }}-Portable.zip
+            release/v${{ env.RELEASE_VERSION }}/SHA256SUMS.txt

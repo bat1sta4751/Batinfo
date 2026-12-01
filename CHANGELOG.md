@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to **Batinfo** will be documented in this file.
+
+## v1.0.0 (2026-12-01)
+
+Official initial release of **Batinfo** — a lightweight, pure-Rust Windows background peripheral battery monitor with zero external crates and zero runtime dependencies.
+
+### Highlights
+- **Ultra-lightweight native Win32/GDI+ footprint**: Single ~530 KB executable, ~2–5 MB RAM, near-0% idle CPU, zero background telemetry or vendor bloatware required.
+- **Multi-pin taskbar battery icons**: Pin one or more devices directly to the Windows taskbar with a custom pixel-aligned 6×11 bold font (sharp even on 16×16 small taskbars), live golden charging bolt (`⚡`), and wired plug indicator.
+- **Custom vector device badges**: DPI-aware GDI+ icons for headsets/headphones, earbuds, mice, keyboards, controllers, and generic battery devices.
+- **Per-device low-battery notifications**: Enable native Windows notifications per peripheral with custom thresholds (`5%`–`95%`) and anti-spam hysteresis.
+- **Smart Auto-detect & adaptive refresh**:
+  - **Smart `Auto` polling** (default): 5-second live updates while viewing the popup or after any state/hardware change, automatically relaxing to 30 seconds in the background.
+  - **Auto-detect connect / charge state**: Instant `WM_DEVICECHANGE` (USB/dongle/charger swaps) and `WM_POWERBROADCAST` (Windows sleep/wake) refresh triggers.
+  - **Auto-hide disconnected devices**: Optionally hide offline peripherals from Overview and pause their pinned tray icons until they wake or reconnect.
+- **Device management**: Show/hide devices, remove disconnected or unwanted devices (with confirmation dialog), restore removed devices, and copy one-click HID diagnostics.
+- **Installer & Portable distribution**: Native per-user Windows installer (`Batinfo-1.0.0-Setup.exe`) with Installed Apps registration and uninstaller, plus standalone portable mode (`portable.txt`).
+
+### Supported Wireless Peripherals
+- **Logitech (HID++ 2.0)**: Lightspeed, Logi Bolt, Unifying, and USB (`0x1004`, `0x1000`, `0x1001`, `0x1F20` ADC) — wireless mice, keyboards (G915/G915 X, G715, G613, PRO X TKL, MX Keys, MX Mechanical, Wave Keys), and headsets (G435, G522, G533, G535, G733, G735, G933, G935, PRO X Wireless, PRO X 2 Lightspeed, Zone Wireless, Astro A50 X), with per-device feature caching and wired↔dongle deduplication.
+- **SteelSeries**: Arctis 1/7/7+/7P/7X/9/Pro, Arctis Nova 3/3P/3X/5/5P/5X/7/7 Gen 2/Nova Pro Wireless headsets, Arctis GameBuds, Apex Pro Mini/TKL/TKL Gen 3 wireless keyboards, and Aerox 3/5/9, Prime/Prime Mini, Rival 3/650 wireless mice.
+- **Razer**: 2.4GHz dongles & wired USB (`0x07/0x80` battery, `0x07/0x84` charging, live off/disconnected detection, wired↔dongle deduplication) — Viper, DeathAdder, Basilisk, Naga, Cobra, Orochi, Pro Click, Atheris mice & BlackWidow V3/V4 Pro 75%, DeathStalker V2 Pro/TKL, Pro Type Ultra keyboards.
+- **Corsair**: Legacy wireless headsets (Void Pro/Elite, HS70/Pro) and Bragi/Slipstream wireless headsets (Virtuoso RGB/SE/XT/Max, HS55/HS65/HS80/Max), keyboards (K57, K63, K65 Plus, K70 Pro Mini, K100 Air), mice (Dark Core, Harpoon, Ironclaw, Sabre, Katar, M75/Air, Scimitar, Nightsabre, Darkstar), and multi-device Slipstream receivers.
+- **HyperX**: Cloud II / II Core Wireless, Cloud III Wireless, Cloud Alpha Wireless, Cloud Flight / Flight S, Cloud Stinger Core / Stinger 2 Wireless.
+- **Attack Shark / Beken / CompX**: Attack Shark X11/X6 (`0x1D57` persistent `UP=0x000A` heartbeat listener) and CompX/Nordic wireless mice (`0x3554`, `0x373B`, `0x248A`, `0x25A7` — Attack Shark X3/R1/R2/R3, VXE, VGN, Darmoshark, Zaopin).
+- **Yunzii / Royuan (`0x3151`)**: 2.4GHz wireless receivers (`0xF7`/`0xFB` awake, sleeping, off/disconnected) and Wired USB mode (Yunzii B75 Pro, YZ75, YZ87, Akko, MonsGeek, Epomaker).
+- **PlayStation & Xbox**: DualSense, DualSense Edge, DualShock 4 (USB & Bluetooth), and Xbox controllers via native XInput 1.4.
+- **Bluetooth & Standard HID**: Windows `CfgMgr32` (`DEVPKEY_Bluetooth_Battery` + live `DEVPKEY_Device_IsConnected`) and cached USB HID Battery Strength (`0x06/0x20`, `0x85/0x66`).
