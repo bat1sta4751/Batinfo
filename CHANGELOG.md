@@ -9,6 +9,14 @@ All notable changes to **Batinfo** will be documented in this file.
   - Also surfaces Windows' cached Bluetooth battery (`DEVPKEY_Bluetooth_Battery`) and dongle-cached readings immediately when enabled.
   - Low-battery notifications are suppressed for stale `Last known` offline readings to prevent phantom alerts.
 
+### Setup & Uninstaller Wizard
+- **Modern multi-step Windows Setup Wizard (`Batinfo-1.1.0-Setup.exe`)**: Replaced the single-screen dialog with a full DPI-aware, dark/light-themed Win11-style setup wizard featuring a live step-tracker sidebar (`Welcome` → `License` → `Location` → `Options` → `Installing` → `Finish`) and embedded Batinfo window icon.
+  - **Custom install location**: Choose any destination folder via direct input or the native Windows folder picker (`IFileOpenDialog`), with live disk-space verification, path validation, and automatic existing-installation / upgrade detection.
+  - **Scrollable MIT License step** with acceptance check before continuing.
+  - **Live background installation progress** with animated progress bar, per-step checklist, error recovery (`Retry` / `Back`), and a Finish screen with `Open folder` and `Launch Batinfo now` options.
+  - **Native Uninstaller Wizard**: Running `Uninstall.exe` (or `--uninstall` / `/U`) now opens a matching 3-step uninstall wizard (`Confirm` → `Removing` → `Done`) with optional saved-settings removal and safe custom-folder cleanup (never deletes unrelated files).
+  - **Expanded silent CLI support**: Supports `/S` (`--silent`), `/U` (`--uninstall`), `/D=<path>` (`--dir=<path>`), `--desktop`, `--no-startup`, `--no-launch`, and `--remove-data`.
+
 ### Expanded Peripheral Support
 - **ASUS ROG (new provider, VID `0x0B05`)**: Native `0x12/0x07` & `0x12/0x01` HID battery support for ROG Gladius III Wireless / AimPoint, Keris Wireless / AimPoint / II Ace, Harpe Ace Aim Lab, Spatha X, Pugio II, Chakram / X, Strix Impact III Wireless, ROG Azoth, Falchion / RX Low Profile, Strix Scope II 96 Wireless, Claymore II, and ROG Omni Receivers.
 - **Nintendo Switch Controllers (new provider, VID `0x057E`)**: Native battery and charging status for Nintendo Switch Pro Controller, Joy-Con (L/R), Joy-Con Charging Grip, SNES, and N64 controllers over Bluetooth and USB.

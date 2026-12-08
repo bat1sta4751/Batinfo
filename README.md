@@ -23,11 +23,12 @@ A lightweight, pure-Rust Windows system-tray utility that monitors battery level
 
 Download from the latest **v1.1.0** GitHub Release:
 
-1. **Windows Installer (`Batinfo-1.1.0-Setup.exe`)** — Recommended
-   - Installs per-user to `%LocalAppData%\Programs\Batinfo` (no admin rights required).
+1. **Windows Setup Wizard (`Batinfo-1.1.0-Setup.exe`)** — Recommended
+   - Modern dark/light-themed multi-step installer (`Welcome` → `License` → `Location` → `Options` → `Installing` → `Finish`) with upgrade detection and a matching Uninstaller Wizard.
+   - Defaults to a per-user install in `%LocalAppData%\Programs\Batinfo` (no admin rights required) with custom folder browsing and live disk-space check.
    - Optional Start Menu shortcut, Desktop shortcut, and Start with Windows toggle.
-   - Registers cleanly in **Windows Settings → Installed Apps** with a built-in uninstaller.
-   - Silent CLI flags supported: `/S` (`--silent`) and `/U` (`--uninstall`).
+   - Registers cleanly in **Windows Settings → Installed Apps** with `QuietUninstallString` support.
+   - Silent CLI flags supported: `/S` (`--silent`), `/U` (`--uninstall`), `/D=<path>` (`--dir=<path>`), `--desktop`, `--no-startup`, `--no-launch`, and `--remove-data`.
 2. **Standalone Portable (`Batinfo-1.1.0-Portable.zip`)**
    - Extract anywhere and run `Batinfo.exe`.
    - Includes `portable.txt`, storing `settings.json` in the same folder instead of `%LocalAppData%\Batinfo`.

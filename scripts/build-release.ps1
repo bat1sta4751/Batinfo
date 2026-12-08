@@ -14,6 +14,10 @@ Write-Host "==> Running Batinfo unit tests..." -ForegroundColor Cyan
 & $Cargo test --manifest-path (Join-Path $Root "Cargo.toml")
 if ($LASTEXITCODE -ne 0) { throw "Unit tests failed." }
 
+Write-Host "==> Running Batinfo-Setup installer unit tests..." -ForegroundColor Cyan
+& $Cargo test --manifest-path (Join-Path $Root "installer\Cargo.toml")
+if ($LASTEXITCODE -ne 0) { throw "Installer unit tests failed." }
+
 Write-Host "==> Building Batinfo v$Version (release)..." -ForegroundColor Cyan
 & $Cargo build --release --manifest-path (Join-Path $Root "Cargo.toml")
 if ($LASTEXITCODE -ne 0) { throw "Batinfo release build failed." }
