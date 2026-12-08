@@ -23,7 +23,7 @@ const FEATURE_ADC_MEASUREMENT: u16 = 0x1F20;
 const RECEIVER_PIDS: &[u16] = &[
     0xC52B, 0xC52F, 0xC531, 0xC532, 0xC534, 0xC537, 0xC539, 0xC53A, 0xC53D, 0xC53F, 0xC541,
     0xC542, 0xC544, 0xC545, 0xC547, 0xC548, 0xC549, 0xC54A, 0xC54B, 0xC54D, 0xC54E, 0xC54F,
-    0xC550, 0xC551, 0xC552,
+    0xC550, 0xC551, 0xC552, 0xC553, 0xC554, 0xC555, 0xC556,
 ];
 
 /// Known Logitech Lightspeed / wireless headset USB dongles.
@@ -40,9 +40,11 @@ fn lookup_known_headset_pid(pid: u16) -> Option<&'static str> {
         0x0AC5 => "Logitech G735 Wireless",
         0x0AC7 => "Logitech G535 Lightspeed",
         0x0AD8 => "Logitech Zone Wireless",
+        0x0AE2 => "Logitech Zone Vibe 125",
         0x0AEF => "Logitech G522 Lightspeed",
         0x0AF7 => "Logitech PRO X 2 Lightspeed",
         0x0AFE => "Logitech Astro A50 X",
+        0x0B1C => "Logitech Astro A50 Gen 5",
         _ => return None,
     })
 }
@@ -181,6 +183,8 @@ impl BatteryProvider for LogitechHidppProvider {
                             is_approximate: false,
                             charge_state: ChargeState::Unknown,
                             is_online: false,
+                            is_last_known: false,
+                            offline_cached_percent: None,
                             vendor_id: dev.vendor_id,
                             product_id: dev.product_id,
                             last_updated: Instant::now(),
@@ -239,6 +243,8 @@ impl LogitechHidppProvider {
                     is_approximate: approx,
                     charge_state,
                     is_online: true,
+                    is_last_known: false,
+                    offline_cached_percent: None,
                     vendor_id: dev.vendor_id,
                     product_id: dev.product_id,
                     last_updated: Instant::now(),
@@ -354,6 +360,8 @@ impl LogitechHidppProvider {
             is_approximate: approx,
             charge_state,
             is_online: true,
+            is_last_known: false,
+            offline_cached_percent: None,
             vendor_id: dev.vendor_id,
             product_id: dev.product_id,
             last_updated: Instant::now(),

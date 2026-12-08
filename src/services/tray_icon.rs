@@ -289,14 +289,21 @@ fn scale_nearest(src: &[u32], src_size: usize, dst_size: usize) -> Vec<u32> {
 }
 
 fn draw_summary_battery(canvas: &Canvas, selected: &[DeviceBatteryInfo], light_taskbar: bool) {
-    let with_pct: Vec<&DeviceBatteryInfo> = selected
+    let online_with_pct: Vec<&DeviceBatteryInfo> = selected
         .iter()
-        .filter(|d| d.battery_percent.is_some())
+        .filter(|d| d.is_online && d.battery_percent.is_some())
         .collect();
+    let has_online = !online_with_pct.is_empty();
+    let with_pct: Vec<&DeviceBatteryInfo> = if has_online {
+        online_with_pct
+    } else {
+        selected.iter().filter(|d| d.battery_percent.is_some()).collect()
+    };
     let lowest_pct = with_pct.iter().filter_map(|d| d.battery_percent).min();
-    let any_charging = with_pct
-        .iter()
-        .any(|d| matches!(d.charge_state, ChargeState::Charging | ChargeState::Full));
+    let any_charging = has_online
+        && with_pct
+            .iter()
+            .any(|d| matches!(d.charge_state, ChargeState::Charging | ChargeState::Full));
 
     let outline = if light_taskbar {
         Argb::rgb(30, 30, 35)
@@ -307,7 +314,7 @@ fn draw_summary_battery(canvas: &Canvas, selected: &[DeviceBatteryInfo], light_t
         Some(p) => battery_color(
             Some(p),
             if any_charging { ChargeState::Charging } else { ChargeState::Discharging },
-            true,
+            has_online,
             light_taskbar,
         ),
         None => outline.with_alpha(120),

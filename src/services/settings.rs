@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use crate::models::{AppSettings, DeviceAlertConfig};
+use crate::models::{AppSettings, ConnectionKind, DeviceAlertConfig, LastKnownBattery, PeripheralKind};
 use crate::native::win32;
 
 const RUN_KEY_PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -189,6 +189,78 @@ impl SettingsService {
         save_settings(&self.path, &snapshot);
     }
 
+    pub fn remember_last_battery(&self) -> bool {
+        self.inner.lock().unwrap().remember_last_battery
+    }
+
+    pub fn set_remember_last_battery(&self, enabled: bool) {
+        let snapshot = {
+            let mut guard = self.inner.lock().unwrap();
+            guard.remember_last_battery = enabled;
+            guard.clone()
+        };
+        save_settings(&self.path, &snapshot);
+    }
+
+    pub fn get_last_known_battery(&self, device_id: &str) -> Option<LastKnownBattery> {
+        let guard = self.inner.lock().unwrap();
+        guard
+            .last_known_battery
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(device_id))
+            .map(|(_, &v)| v)
+    }
+
+    /// Persists a device's latest online battery reading so disconnected peripherals can display
+    /// their last known percentage (even across app/PC restarts) when `RememberLastBattery` is enabled.
+    /// Writes to disk only when the value actually changes.
+    pub fn remember_device_battery(
+        &self,
+        device_id: &str,
+        percent: u8,
+        kind: PeripheralKind,
+        connection: ConnectionKind,
+    ) {
+        let entry = LastKnownBattery {
+            percent: percent.min(100),
+            kind,
+            connection,
+        };
+        let snapshot = {
+            let mut guard = self.inner.lock().unwrap();
+            let existing = guard
+                .last_known_battery
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(device_id))
+                .map(|(_, &v)| v);
+            if existing == Some(entry) {
+                return;
+            }
+            upsert_ci(&mut guard.last_known_battery, device_id, entry);
+            guard.clone()
+        };
+        save_settings(&self.path, &snapshot);
+    }
+
+    /// Returns `(device_id, display_name, LastKnownBattery)` for all non-ignored persisted devices.
+    pub fn all_last_known_batteries(&self) -> Vec<(String, String, LastKnownBattery)> {
+        let guard = self.inner.lock().unwrap();
+        let mut out = Vec::new();
+        for (id, &bat) in &guard.last_known_battery {
+            if guard.ignored_devices.iter().any(|x| x.eq_ignore_ascii_case(id)) {
+                continue;
+            }
+            let display = guard
+                .known_device_names
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(id))
+                .map(|(_, v)| v.clone())
+                .unwrap_or_else(|| id.clone());
+            out.push((id.clone(), display, bat));
+        }
+        out
+    }
+
     pub fn remember_device_name(&self, device_id: &str, name: &str) {
         let mut guard = self.inner.lock().unwrap();
         upsert_ci(&mut guard.known_device_names, device_id, name.to_string());
@@ -232,6 +304,9 @@ impl SettingsService {
                 .retain(|k, _| !k.eq_ignore_ascii_case(device_id));
             guard
                 .known_device_names
+                .retain(|k, _| !k.eq_ignore_ascii_case(device_id));
+            guard
+                .last_known_battery
                 .retain(|k, _| !k.eq_ignore_ascii_case(device_id));
             if mark_ignored
                 && !guard
@@ -279,6 +354,9 @@ impl SettingsService {
             add(id, None);
         }
         for id in guard.device_alerts.keys() {
+            add(id, None);
+        }
+        for id in guard.last_known_battery.keys() {
             add(id, None);
         }
         seen
@@ -334,6 +412,10 @@ pub fn serialize_settings(s: &AppSettings) -> String {
     out.push_str(&format!(
         "  \"HideOfflineDevices\": {},\n",
         if s.hide_offline_devices { "true" } else { "false" }
+    ));
+    out.push_str(&format!(
+        "  \"RememberLastBattery\": {},\n",
+        if s.remember_last_battery { "true" } else { "false" }
     ));
 
     out.push_str("  \"PinnedTrayDeviceIds\": [");
@@ -410,6 +492,27 @@ pub fn serialize_settings(s: &AppSettings) -> String {
     if !name_keys.is_empty() {
         out.push_str("\n  ");
     }
+    out.push_str("},\n");
+
+    out.push_str("  \"LastKnownBattery\": {");
+    let mut bat_keys: Vec<&String> = s.last_known_battery.keys().collect();
+    bat_keys.sort();
+    for (idx, k) in bat_keys.iter().enumerate() {
+        let v = s.last_known_battery[*k];
+        if idx > 0 {
+            out.push(',');
+        }
+        out.push_str(&format!(
+            "\n    \"{}\": {{ \"Percent\": {}, \"Kind\": \"{}\", \"Connection\": \"{}\" }}",
+            json_escape(k),
+            v.percent,
+            v.kind.as_str(),
+            v.connection.as_str()
+        ));
+    }
+    if !bat_keys.is_empty() {
+        out.push_str("\n  ");
+    }
     out.push_str("}\n}\n");
     out
 }
@@ -472,6 +575,13 @@ pub fn parse_settings(input: &str) -> Option<AppSettings> {
                     p.skip_value()?;
                 }
             }
+            "RememberLastBattery" => {
+                if let Some(b) = p.parse_bool() {
+                    settings.remember_last_battery = b;
+                } else {
+                    p.skip_value()?;
+                }
+            }
             // Backward compatibility with v1 single pinned device field
             "PinnedTrayDeviceId" => {
                 if p.consume_literal("null") {
@@ -522,6 +632,9 @@ pub fn parse_settings(input: &str) -> Option<AppSettings> {
             }
             "KnownDeviceNames" => {
                 settings.known_device_names = p.parse_string_map()?;
+            }
+            "LastKnownBattery" => {
+                settings.last_known_battery = p.parse_last_known_map()?;
             }
             _ => {
                 p.skip_value()?;
@@ -789,6 +902,91 @@ impl<'a> JsonParser<'a> {
             return None;
         }
         Some(map)
+    }
+
+    fn parse_last_known_map(&mut self) -> Option<HashMap<String, LastKnownBattery>> {
+        if !self.consume('{') {
+            return None;
+        }
+        let mut map = HashMap::new();
+        loop {
+            self.skip_ws();
+            if self.consume('}') {
+                break;
+            }
+            let k = self.parse_string()?;
+            self.skip_ws();
+            if !self.consume(':') {
+                return None;
+            }
+            self.skip_ws();
+            let entry = if self.peek() == Some(b'{') {
+                self.parse_last_known_entry()?
+            } else {
+                let pct = self.parse_u32()?.min(100) as u8;
+                LastKnownBattery {
+                    percent: pct,
+                    kind: PeripheralKind::Unknown,
+                    connection: ConnectionKind::Unknown,
+                }
+            };
+            map.insert(k, entry);
+            self.skip_ws();
+            if self.consume(',') {
+                continue;
+            }
+            if self.consume('}') {
+                break;
+            }
+            return None;
+        }
+        Some(map)
+    }
+
+    fn parse_last_known_entry(&mut self) -> Option<LastKnownBattery> {
+        if !self.consume('{') {
+            return None;
+        }
+        let mut entry = LastKnownBattery {
+            percent: 0,
+            kind: PeripheralKind::Unknown,
+            connection: ConnectionKind::Unknown,
+        };
+        let mut saw_pct = false;
+        loop {
+            self.skip_ws();
+            if self.consume('}') {
+                break;
+            }
+            let k = self.parse_string()?;
+            self.skip_ws();
+            if !self.consume(':') {
+                return None;
+            }
+            self.skip_ws();
+            match k.as_str() {
+                "Percent" => {
+                    entry.percent = self.parse_u32()?.min(100) as u8;
+                    saw_pct = true;
+                }
+                "Kind" => {
+                    entry.kind = PeripheralKind::from_str(&self.parse_string()?);
+                }
+                "Connection" => {
+                    entry.connection = ConnectionKind::from_str(&self.parse_string()?);
+                }
+                _ => self.skip_value()?,
+            }
+            self.skip_ws();
+            if self.consume(',') {
+                continue;
+            }
+            if self.consume('}') {
+                break;
+            }
+            return None;
+        }
+        if saw_pct { Some(entry) } else { None }
     }
 
     fn skip_value(&mut self) -> Option<()> {

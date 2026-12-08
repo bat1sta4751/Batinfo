@@ -68,6 +68,8 @@ impl BatteryProvider for XboxControllerProvider {
                 is_approximate: is_approx,
                 charge_state,
                 is_online: true,
+                is_last_known: false,
+                offline_cached_percent: None,
                 vendor_id: vid,
                 product_id: pid,
                 last_updated: Instant::now(),

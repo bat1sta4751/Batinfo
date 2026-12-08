@@ -290,7 +290,12 @@ fn sync_tray_icons(state: &mut TrayHostState) {
     }
 
     // Add or update desired tray icons (skipping GDI+ re-render when visual state is unchanged)
-    let summary_lowest = selected.iter().filter(|d| d.is_online).filter_map(|d| d.battery_percent).min();
+    let summary_lowest = selected
+        .iter()
+        .filter(|d| d.is_online)
+        .filter_map(|d| d.battery_percent)
+        .min()
+        .or_else(|| selected.iter().filter_map(|d| d.battery_percent).min());
     for (uid, maybe_dev, tip) in desired {
         let visual_key = match maybe_dev {
             Some(d) => TrayVisualKey {
@@ -392,6 +397,11 @@ pub fn evaluate_low_battery_alerts(
         let cfg = settings.get_device_alert(&dev.id);
         if !cfg.enabled {
             alerted.remove(&key);
+            continue;
+        }
+
+        // Never fire low-battery notifications for stale remembered percentages of disconnected devices
+        if dev.is_last_known {
             continue;
         }
 

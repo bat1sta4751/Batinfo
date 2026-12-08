@@ -2,6 +2,21 @@
 
 All notable changes to **Batinfo** will be documented in this file.
 
+## v1.1.0 (2026-12-08)
+
+### New Features
+- **Remember last battery when disconnected**: Optional toggle in **Settings** (`RememberLastBattery`) that persists each peripheral's last known battery percentage across disconnects and PC reboots, showing the muted last-known `%` (labeled `Last known`) in the popup and pinned taskbar icons instead of `--` / `Off`.
+  - Also surfaces Windows' cached Bluetooth battery (`DEVPKEY_Bluetooth_Battery`) and dongle-cached readings immediately when enabled.
+  - Low-battery notifications are suppressed for stale `Last known` offline readings to prevent phantom alerts.
+
+### Expanded Peripheral Support
+- **ASUS ROG (new provider, VID `0x0B05`)**: Native `0x12/0x07` & `0x12/0x01` HID battery support for ROG Gladius III Wireless / AimPoint, Keris Wireless / AimPoint / II Ace, Harpe Ace Aim Lab, Spatha X, Pugio II, Chakram / X, Strix Impact III Wireless, ROG Azoth, Falchion / RX Low Profile, Strix Scope II 96 Wireless, Claymore II, and ROG Omni Receivers.
+- **Nintendo Switch Controllers (new provider, VID `0x057E`)**: Native battery and charging status for Nintendo Switch Pro Controller, Joy-Con (L/R), Joy-Con Charging Grip, SNES, and N64 controllers over Bluetooth and USB.
+- **Glorious Wireless Mice (new provider, VID `0x258A`)**: Native `0x83` HID battery support for Glorious Model O / O- / D / D- Wireless, Model O 2 / D 2 / I 2 Wireless with wired↔dongle deduplication.
+- **Razer**: Added wireless headsets (BlackShark V2 Pro 2020 & 2023, Barracuda Pro, Barracuda X Chroma, Kraken V3 Pro, Nari / Ultimate / Essential) plus DeathAdder V4 Pro, Basilisk X HyperSpeed, and Lancehead Wireless mice.
+- **CompX / Nordic OEM**: Added Pulsar (`0x3710`: X2V2, X2H, X3, Xlite V3) and WLMouse (`0x36A7`: Beast X / Mini / MAX) alongside Attack Shark, VXE, VGN, ATK, MCHOSE, Darmoshark, and Zaopin.
+- **Logitech, Corsair & Royuan**: Added Logitech Astro A50 Gen 5, Zone Vibe 125, newer Lightspeed/Bolt receiver PIDs, Corsair K70 Core TKL Wireless, M75 Wireless revisions, Void Wireless auto-detect, and additional Royuan (`0x3151`) wireless keyboard receiver PIDs.
+
 ## v1.0.0 (2026-12-01)
 
 Official initial release of **Batinfo** — a lightweight, pure-Rust Windows background peripheral battery monitor with zero external crates and zero runtime dependencies.

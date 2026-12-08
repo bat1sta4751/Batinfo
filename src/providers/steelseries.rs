@@ -438,6 +438,8 @@ fn build_info(
         is_approximate: false,
         charge_state: state,
         is_online: online,
+        is_last_known: false,
+        offline_cached_percent: None,
         vendor_id: dev.vendor_id,
         product_id: dev.product_id,
         last_updated: Instant::now(),

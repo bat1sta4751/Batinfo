@@ -1,8 +1,11 @@
+pub mod asus_rog;
 pub mod attack_shark;
 pub mod bluetooth_pnp;
 pub mod corsair;
+pub mod glorious;
 pub mod hyperx;
 pub mod logitech;
+pub mod nintendo;
 pub mod playstation;
 pub mod razer;
 pub mod royuan;
@@ -28,6 +31,9 @@ pub fn classify_device(name: Option<&str>, usage_page: u16, usage: u16) -> Perip
             || n.contains("8bitdo")
             || n.contains("joy-con")
             || n.contains("switch pro")
+            || n.contains("nintendo")
+            || n.contains("snes")
+            || n.contains("n64")
         {
             return PeripheralKind::Controller;
         }
@@ -55,6 +61,7 @@ pub fn classify_device(name: Option<&str>, usage_page: u16, usage: u16) -> Perip
             || n.contains("barracuda")
             || n.contains("kraken")
             || n.contains("kaira")
+            || n.contains("nari")
             || n.contains("cloud")
             || n.contains("g435")
             || n.contains("g522")
@@ -65,6 +72,7 @@ pub fn classify_device(name: Option<&str>, usage_page: u16, usage: u16) -> Perip
             || n.contains("g933")
             || n.contains("g935")
             || n.contains("zone wireless")
+            || n.contains("zone vibe")
             || n.contains("astro")
             || n.contains("inzone")
             || n.contains("stealth")
@@ -107,6 +115,12 @@ pub fn classify_device(name: Option<&str>, usage_page: u16, usage: u16) -> Perip
             || n.contains("k70")
             || n.contains("k100")
             || n.contains("alloy")
+            || n.contains("azoth")
+            || n.contains("falchion")
+            || n.contains("claymore")
+            || n.contains("scope ii")
+            || n.contains("akko")
+            || n.contains("monsgeek")
         {
             return PeripheralKind::Keyboard;
         }
@@ -157,6 +171,19 @@ pub fn classify_device(name: Option<&str>, usage_page: u16, usage: u16) -> Perip
             || n.contains("glorious")
             || n.contains("mchose")
             || n.contains("ajazz")
+            || n.contains("wlmouse")
+            || n.contains("beast x")
+            || n.contains("scyrox")
+            || n.contains("atk ")
+            || n.contains("harpe")
+            || n.contains("keris")
+            || n.contains("gladius")
+            || n.contains("spatha")
+            || n.contains("chakram")
+            || n.contains("pugio")
+            || n.contains("strix impact")
+            || n.contains("lancehead")
+            || n.contains("mamba")
         {
             return PeripheralKind::Mouse;
         }

@@ -15,8 +15,9 @@ pub const VENDOR_ID_BEKEN_ATTACK_SHARK: u16 = 0x1D57;
 const BEKEN_TELEMETRY_USAGE_PAGE: u16 = 0x000A;
 
 /// CompX / Nordic OEM Vendor IDs used by Attack Shark X3 / X11 (CompX rev) / R1 / R2 / R3,
-/// VXE R1, VGN Dragonfly, Darmoshark, and Zaopin wireless gaming mice.
-pub const COMPX_VENDOR_IDS: &[u16] = &[0x3554, 0x373B, 0x248A, 0x25A7];
+/// VXE R1 / MAD R, VGN Dragonfly, ATK F1 / A9, MCHOSE, Darmoshark, Zaopin, Pulsar (X2V2/X2H/X3/Xlite V3),
+/// and WLMouse (Beast X / Mini / MAX) wireless gaming mice.
+pub const COMPX_VENDOR_IDS: &[u16] = &[0x3554, 0x373B, 0x248A, 0x25A7, 0x3710, 0x36A7];
 
 const BEKEN_CACHE_TTL: Duration = Duration::from_secs(10 * 60);
 
@@ -150,24 +151,24 @@ impl AttackSharkProvider {
             let cached = self.beken_cache.lock().unwrap().get(&canonical_id).copied();
             let now = Instant::now();
 
-            let (pct, charge_state, is_online) = if let Some(c) = cached {
+            let (pct, charge_state, is_online, offline_cached_percent) = if let Some(c) = cached {
                 if now.duration_since(c.seen_at) <= BEKEN_CACHE_TTL {
                     let st = if is_wired {
                         if c.percent >= 100 { ChargeState::Full } else { ChargeState::Charging }
                     } else {
                         c.charge_state
                     };
-                    (Some(c.percent), st, true)
+                    (Some(c.percent), st, true, None)
                 } else if is_wired {
-                    (Some(c.percent), ChargeState::Charging, true)
+                    (Some(c.percent), ChargeState::Charging, true, None)
                 } else {
-                    (None, ChargeState::Unknown, false)
+                    (None, ChargeState::Unknown, false, Some(c.percent))
                 }
             } else if is_wired {
-                (None, ChargeState::Charging, true)
+                (None, ChargeState::Charging, true, None)
             } else {
                 // Dongle 1D57:FA60 detected, waiting for mouse wake / first Report 0x03 heartbeat
-                (None, ChargeState::Unknown, false)
+                (None, ChargeState::Unknown, false, None)
             };
 
             let name = clean_mouse_name(dev.product_name.as_deref(), "Attack Shark X11");
@@ -182,6 +183,8 @@ impl AttackSharkProvider {
                 is_approximate: false,
                 charge_state,
                 is_online,
+                is_last_known: false,
+                offline_cached_percent,
                 vendor_id: dev.vendor_id,
                 product_id: dev.product_id,
                 last_updated: now,
@@ -259,6 +262,8 @@ impl AttackSharkProvider {
                 is_approximate: false,
                 charge_state,
                 is_online: online,
+                is_last_known: false,
+                offline_cached_percent: None,
                 vendor_id: dev.vendor_id,
                 product_id: dev.product_id,
                 last_updated: Instant::now(),

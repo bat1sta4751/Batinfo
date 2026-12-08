@@ -182,6 +182,8 @@ impl BatteryProvider for RoyuanProvider {
                     is_approximate: false,
                     charge_state,
                     is_online: true,
+                    is_last_known: false,
+                    offline_cached_percent: None,
                     vendor_id: dev.vendor_id,
                     product_id: dev.product_id,
                     last_updated: Instant::now(),
@@ -200,6 +202,12 @@ impl BatteryProvider for RoyuanProvider {
                     ChargeState::Unknown
                 };
 
+                let offline_cached = if !is_online && pct.is_none() {
+                    status.keyboard_percent.or_else(|| self.last_known_pct(&kb_id))
+                } else {
+                    None
+                };
+
                 results.push(DeviceBatteryInfo {
                     id: kb_id,
                     name: base_name.clone(),
@@ -210,6 +218,8 @@ impl BatteryProvider for RoyuanProvider {
                     is_approximate: false,
                     charge_state,
                     is_online,
+                    is_last_known: false,
+                    offline_cached_percent: offline_cached,
                     vendor_id: dev.vendor_id,
                     product_id: dev.product_id,
                     last_updated: Instant::now(),
@@ -231,6 +241,8 @@ impl BatteryProvider for RoyuanProvider {
                         is_approximate: false,
                         charge_state: if m_online { status.mouse_charge_state } else { ChargeState::Unknown },
                         is_online: m_online,
+                        is_last_known: false,
+                        offline_cached_percent: if !m_online && m_pct.is_none() { status.mouse_percent } else { None },
                         vendor_id: dev.vendor_id,
                         product_id: dev.product_id,
                         last_updated: Instant::now(),
@@ -265,6 +277,8 @@ impl BatteryProvider for RoyuanProvider {
                     is_approximate: false,
                     charge_state,
                     is_online: true,
+                    is_last_known: false,
+                    offline_cached_percent: None,
                     vendor_id: wdev.vendor_id,
                     product_id: wdev.product_id,
                     last_updated: Instant::now(),
@@ -292,7 +306,7 @@ fn send_royuan_opcode(handle: &OwnedHandle, report_len: usize, opcode: u8) -> Op
 }
 
 fn is_wireless_receiver(dev: &HidDeviceDescriptor) -> bool {
-    if dev.product_id == 0x4011 {
+    if matches!(dev.product_id, 0x4011 | 0x4015 | 0x5015 | 0x502A | 0x5030) {
         return true;
     }
     dev.product_name

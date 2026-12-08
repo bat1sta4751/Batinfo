@@ -97,6 +97,8 @@ impl BatteryProvider for HyperXProvider {
                     is_approximate: false,
                     charge_state: if online { state } else { ChargeState::Unknown },
                     is_online: online,
+                    is_last_known: false,
+                    offline_cached_percent: None,
                     vendor_id: dev.vendor_id,
                     product_id: dev.product_id,
                     last_updated: Instant::now(),

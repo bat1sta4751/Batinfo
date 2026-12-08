@@ -6,11 +6,14 @@ use std::time::{Duration, Instant};
 use crate::models::{ChargeState, DeviceBatteryInfo, PeripheralKind};
 use crate::native::{hid, win32};
 use crate::providers::BatteryProvider;
+use crate::providers::asus_rog::{AsusRogProvider, VENDOR_ID_ASUS};
 use crate::providers::attack_shark::{AttackSharkProvider, COMPX_VENDOR_IDS, VENDOR_ID_BEKEN_ATTACK_SHARK};
 use crate::providers::bluetooth_pnp::BluetoothPnpProvider;
 use crate::providers::corsair::CorsairProvider;
+use crate::providers::glorious::{GloriousProvider, VENDOR_ID_GLORIOUS};
 use crate::providers::hyperx::HyperXProvider;
 use crate::providers::logitech::LogitechHidppProvider;
+use crate::providers::nintendo::{NintendoControllerProvider, VENDOR_ID_NINTENDO};
 use crate::providers::playstation::PlayStationProvider;
 use crate::providers::razer::RazerProvider;
 use crate::providers::royuan::RoyuanProvider;
@@ -76,11 +79,16 @@ impl BatteryMonitorService {
             COMPX_VENDOR_IDS[1],
             COMPX_VENDOR_IDS[2],
             COMPX_VENDOR_IDS[3],
+            COMPX_VENDOR_IDS[4],
+            COMPX_VENDOR_IDS[5],
         ];
         const STEELSERIES_VIDS: &[u16] = &[0x1038];
         const HYPERX_VIDS: &[u16] = &[0x03F0, 0x0951];
         const CORSAIR_VIDS: &[u16] = &[0x1B1C];
+        const ASUS_VIDS: &[u16] = &[VENDOR_ID_ASUS];
+        const GLORIOUS_VIDS: &[u16] = &[VENDOR_ID_GLORIOUS];
         const SONY_VIDS: &[u16] = &[0x054C];
+        const NINTENDO_VIDS: &[u16] = &[VENDOR_ID_NINTENDO];
 
         let logitech = Arc::new(LogitechHidppProvider::new());
         let standard_hid = Arc::new(StandardHidBatteryProvider::new());
@@ -115,8 +123,20 @@ impl BatteryMonitorService {
                 provider: Box::new(CorsairProvider),
             },
             ProviderEntry {
+                vendor_filter: Some(ASUS_VIDS),
+                provider: Box::new(AsusRogProvider),
+            },
+            ProviderEntry {
+                vendor_filter: Some(GLORIOUS_VIDS),
+                provider: Box::new(GloriousProvider),
+            },
+            ProviderEntry {
                 vendor_filter: Some(SONY_VIDS),
                 provider: Box::new(PlayStationProvider),
+            },
+            ProviderEntry {
+                vendor_filter: Some(NINTENDO_VIDS),
+                provider: Box::new(NintendoControllerProvider),
             },
             ProviderEntry {
                 vendor_filter: None,
@@ -326,13 +346,9 @@ impl BatteryMonitorService {
 
     pub fn get_snapshot(&self) -> Vec<DeviceBatteryInfo> {
         let guard = self.cache.lock().unwrap();
-        let mut list: Vec<DeviceBatteryInfo> = guard.values().cloned().collect();
-        list.sort_by(|a, b| {
-            b.is_online
-                .cmp(&a.is_online)
-                .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
-        });
-        list
+        let list: Vec<DeviceBatteryInfo> = guard.values().cloned().collect();
+        drop(guard);
+        build_effective_snapshot(list, &self.settings)
     }
 
     pub fn get_selected_snapshot(&self) -> Vec<DeviceBatteryInfo> {
@@ -361,6 +377,8 @@ impl BatteryMonitorService {
                 is_approximate: false,
                 charge_state: ChargeState::Unknown,
                 is_online: false,
+                is_last_known: false,
+                offline_cached_percent: None,
                 vendor_id: 0,
                 product_id: 0,
                 last_updated: Instant::now(),
@@ -526,6 +544,11 @@ pub fn merge_into_cache(
         let key = dev.id.to_ascii_lowercase();
         fresh_ids.insert(key.clone());
         settings.remember_device_name(&dev.id, &dev.name);
+        if dev.is_online {
+            if let Some(pct) = dev.battery_percent {
+                settings.remember_device_battery(&dev.id, pct, dev.kind, dev.connection);
+            }
+        }
 
         let superseded: Vec<String> = guard
             .iter()
@@ -574,4 +597,64 @@ pub fn merge_into_cache(
     }
 
     changed
+}
+
+/// Applies the `RememberLastBattery` setting to a live cache snapshot:
+/// - When enabled, offline devices without a live percentage show their persisted last known
+///   percentage (or OS/dongle cached offline percentage), and previously-seen peripherals that
+///   are not currently reported by any provider (e.g. turned-off mice/controllers or after reboot)
+///   are restored as offline `Last known` entries.
+/// - When disabled, returns the live cache snapshot unmodified.
+pub fn build_effective_snapshot(
+    mut list: Vec<DeviceBatteryInfo>,
+    settings: &SettingsService,
+) -> Vec<DeviceBatteryInfo> {
+    if settings.remember_last_battery() {
+        for dev in &mut list {
+            if !dev.is_online
+                && dev.battery_percent.is_none()
+                && dev.charge_state != ChargeState::WiredNoBattery
+            {
+                let remembered = settings
+                    .get_last_known_battery(&dev.id)
+                    .map(|b| b.percent)
+                    .or(dev.offline_cached_percent);
+                if let Some(pct) = remembered {
+                    dev.battery_percent = Some(pct);
+                    dev.is_last_known = true;
+                }
+            }
+        }
+
+        let now = Instant::now();
+        for (id, name, last) in settings.all_last_known_batteries() {
+            let candidate = DeviceBatteryInfo {
+                id,
+                name,
+                provider_name: "Last known".to_string(),
+                kind: last.kind,
+                connection: last.connection,
+                battery_percent: Some(last.percent),
+                is_approximate: false,
+                charge_state: ChargeState::Unknown,
+                is_online: false,
+                is_last_known: true,
+                offline_cached_percent: Some(last.percent),
+                vendor_id: 0,
+                product_id: 0,
+                last_updated: now,
+                precision_rank: 0,
+            };
+            if !list.iter().any(|existing| is_same_physical_device(existing, &candidate)) {
+                list.push(candidate);
+            }
+        }
+    }
+
+    list.sort_by(|a, b| {
+        b.is_online
+            .cmp(&a.is_online)
+            .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
+    });
+    list
 }

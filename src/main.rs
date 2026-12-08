@@ -29,9 +29,10 @@ mod tests {
     use crate::models::{ChargeState, ConnectionKind, DeviceBatteryInfo, PeripheralKind};
     use crate::native::{win32, xinput};
     use crate::providers::{
-        attack_shark, corsair, hyperx, logitech, playstation, razer, royuan, standard_hid, steelseries, xbox,
+        asus_rog, attack_shark, corsair, glorious, hyperx, logitech, nintendo, playstation, razer, royuan,
+        standard_hid, steelseries, xbox,
     };
-    use crate::services::monitor::deduplicate_devices;
+    use crate::services::monitor::{build_effective_snapshot, deduplicate_devices};
     use crate::services::settings::{SettingsService, parse_settings};
     use crate::services::tray_icon::render_tray_icon;
     use crate::ui::tray::{build_tray_tooltip, evaluate_low_battery_alerts};
@@ -294,6 +295,8 @@ mod tests {
             is_approximate: false,
             charge_state: ChargeState::Discharging,
             is_online: true,
+            is_last_known: false,
+            offline_cached_percent: None,
             vendor_id: 0x1532,
             product_id: 0x007B,
             last_updated: Instant::now(),
@@ -313,6 +316,8 @@ mod tests {
             is_approximate: false,
             charge_state: ChargeState::Charging,
             is_online: true,
+            is_last_known: false,
+            offline_cached_percent: None,
             vendor_id: 0x1532,
             product_id: 0x007A,
             last_updated: Instant::now(),
@@ -375,6 +380,8 @@ mod tests {
             is_approximate: true,
             charge_state: ChargeState::Discharging,
             is_online: true,
+            is_last_known: false,
+            offline_cached_percent: None,
             vendor_id: 0x045E,
             product_id: 0,
             last_updated: Instant::now(),
@@ -390,6 +397,8 @@ mod tests {
             is_approximate: false,
             charge_state: ChargeState::Discharging,
             is_online: true,
+            is_last_known: false,
+            offline_cached_percent: None,
             vendor_id: 0,
             product_id: 0,
             last_updated: Instant::now(),
@@ -418,6 +427,8 @@ mod tests {
         svc.set_poll_interval(0); // Smart Auto
         svc.set_auto_detect_state(false);
         svc.set_hide_offline_devices(true);
+        svc.set_remember_last_battery(true);
+        svc.remember_device_battery("dev2", 77, PeripheralKind::Mouse, ConnectionKind::UsbDongle);
 
         let reloaded = SettingsService::new(Some(tmp.clone()));
         assert!(!reloaded.is_device_selected("dev1"));
@@ -431,13 +442,19 @@ mod tests {
         assert_eq!(reloaded.poll_interval_seconds(), 0);
         assert!(!reloaded.auto_detect_state());
         assert!(reloaded.hide_offline_devices());
+        assert!(reloaded.remember_last_battery());
+        let saved_bat = reloaded.get_last_known_battery("dev2").expect("saved battery");
+        assert_eq!(saved_bat.percent, 77);
+        assert_eq!(saved_bat.kind, PeripheralKind::Mouse);
+        assert_eq!(saved_bat.connection, ConnectionKind::UsbDongle);
 
-        // Legacy v1 single PinnedTrayDeviceId compatibility (new flags default to true / false)
+        // Legacy v1 single PinnedTrayDeviceId compatibility (new flags default to true / false / false)
         let legacy = parse_settings(r#"{ "PinnedTrayDeviceId": "razer:007B", "PollIntervalSeconds": 60 }"#)
             .expect("legacy parse");
         assert_eq!(legacy.pinned_tray_device_ids, vec!["razer:007B".to_string()]);
         assert!(legacy.auto_detect_state);
         assert!(!legacy.hide_offline_devices);
+        assert!(!legacy.remember_last_battery);
 
         let _ = std::fs::remove_file(tmp);
     }
@@ -462,6 +479,8 @@ mod tests {
             is_approximate: false,
             charge_state: state,
             is_online: true,
+            is_last_known: false,
+            offline_cached_percent: None,
             vendor_id: 0,
             product_id: 0,
             last_updated: Instant::now(),
@@ -519,6 +538,8 @@ mod tests {
             is_approximate: false,
             charge_state: ChargeState::Discharging,
             is_online: true,
+            is_last_known: false,
+            offline_cached_percent: None,
             vendor_id: 0x046D,
             product_id: 0xC547,
             last_updated: Instant::now(),
@@ -638,6 +659,203 @@ mod tests {
         assert_eq!(compute_effective_poll_interval(0, false, Duration::from_secs(10)), Duration::from_secs(5));
         assert_eq!(compute_effective_poll_interval(0, false, Duration::from_secs(45)), Duration::from_secs(30));
         assert_eq!(compute_effective_poll_interval(15, false, Duration::from_secs(90)), Duration::from_secs(15));
+    }
+
+    #[test]
+    fn test_remember_last_battery_when_disconnected() {
+        let tmp = std::env::temp_dir().join(format!("batinfo_remember_bat_{}.json", std::process::id()));
+        let svc = SettingsService::new(Some(tmp.clone()));
+        let cache = std::sync::Mutex::new(std::collections::HashMap::new());
+
+        // 1. Online device reading is automatically saved to LastKnownBattery
+        let mouse_online = DeviceBatteryInfo {
+            id: "razer:viper_v3_pro".into(),
+            name: "Razer Viper V3 Pro".into(),
+            provider_name: "Razer Wireless".into(),
+            kind: PeripheralKind::Mouse,
+            connection: ConnectionKind::UsbDongle,
+            battery_percent: Some(68),
+            is_approximate: false,
+            charge_state: ChargeState::Discharging,
+            is_online: true,
+            is_last_known: false,
+            offline_cached_percent: None,
+            vendor_id: 0x1532,
+            product_id: 0x00C1,
+            last_updated: Instant::now(),
+            precision_rank: 95,
+        };
+        crate::services::monitor::merge_into_cache(&cache, &svc, vec![mouse_online]);
+
+        // Also simulate a paired Bluetooth headset offline on first run (Windows cached 84%)
+        let bt_offline = DeviceBatteryInfo {
+            id: "bt:sony_wh".into(),
+            name: "WH-CH720N".into(),
+            provider_name: "Bluetooth".into(),
+            kind: PeripheralKind::Headset,
+            connection: ConnectionKind::Bluetooth,
+            battery_percent: None,
+            is_approximate: false,
+            charge_state: ChargeState::Unknown,
+            is_online: false,
+            is_last_known: false,
+            offline_cached_percent: Some(84),
+            vendor_id: 0,
+            product_id: 0,
+            last_updated: Instant::now(),
+            precision_rank: 75,
+        };
+
+        // Mouse turns off -> dongle reports offline with battery_percent: None
+        let mouse_offline = DeviceBatteryInfo {
+            id: "razer:viper_v3_pro".into(),
+            name: "Razer Viper V3 Pro".into(),
+            provider_name: "Razer Wireless".into(),
+            kind: PeripheralKind::Mouse,
+            connection: ConnectionKind::UsbDongle,
+            battery_percent: None,
+            is_approximate: false,
+            charge_state: ChargeState::Unknown,
+            is_online: false,
+            is_last_known: false,
+            offline_cached_percent: None,
+            vendor_id: 0x1532,
+            product_id: 0x00C1,
+            last_updated: Instant::now(),
+            precision_rank: 95,
+        };
+        crate::services::monitor::merge_into_cache(&cache, &svc, vec![mouse_offline, bt_offline]);
+
+        // Also persist a Logitech mouse that isn't even present in live cache (e.g. after reboot)
+        svc.remember_device_name("logitech:proxsuperlight2", "PRO X SUPERLIGHT 2");
+        svc.remember_device_battery(
+            "logitech:proxsuperlight2",
+            12,
+            PeripheralKind::Mouse,
+            ConnectionKind::UsbDongle,
+        );
+
+        // Feature OFF (default): offline devices keep None ("Off" / "--") and vanished devices aren't restored
+        let snap_off = build_effective_snapshot(cache.lock().unwrap().values().cloned().collect(), &svc);
+        assert_eq!(snap_off.len(), 2);
+        assert!(snap_off.iter().all(|d| d.battery_percent.is_none() && !d.is_last_known));
+
+        // Feature ON: offline devices show their remembered percentages + vanished device restored
+        svc.set_remember_last_battery(true);
+        let snap_on = build_effective_snapshot(cache.lock().unwrap().values().cloned().collect(), &svc);
+        assert_eq!(snap_on.len(), 3);
+
+        let razer = snap_on.iter().find(|d| d.id == "razer:viper_v3_pro").unwrap();
+        assert_eq!(razer.battery_percent, Some(68));
+        assert!(razer.is_last_known);
+        assert_eq!(razer.status_label(), "68% (Last known)");
+        assert_eq!(razer.short_percent_label(), "68%");
+
+        let bt = snap_on.iter().find(|d| d.id == "bt:sony_wh").unwrap();
+        assert_eq!(bt.battery_percent, Some(84));
+        assert!(bt.is_last_known);
+
+        let logi = snap_on.iter().find(|d| d.id == "logitech:proxsuperlight2").unwrap();
+        assert_eq!(logi.battery_percent, Some(12));
+        assert!(logi.is_last_known);
+        assert_eq!(logi.kind, PeripheralKind::Mouse);
+
+        // Low-battery alerts must NOT fire for stale last-known offline percentages
+        svc.set_device_alert_enabled("logitech:proxsuperlight2", true);
+        svc.set_device_alert_threshold("logitech:proxsuperlight2", 25);
+        let mut alerted = HashSet::new();
+        let fired = evaluate_low_battery_alerts(&snap_on, &svc, &mut alerted);
+        assert!(fired.is_empty());
+
+        // Removing the device clears its remembered battery too
+        svc.remove_device_data("logitech:proxsuperlight2", false);
+        assert!(svc.get_last_known_battery("logitech:proxsuperlight2").is_none());
+
+        let _ = std::fs::remove_file(tmp);
+    }
+
+    #[test]
+    fn test_asus_rog_nintendo_and_glorious_parsers() {
+        // ASUS ROG wireless mouse (0x12, 0x07): byte[5] = 85%, byte[10] = 0 (discharging)
+        let mut rog_dis = vec![0u8; 64];
+        rog_dis[1] = 0x12;
+        rog_dis[2] = 0x07;
+        rog_dis[5] = 85;
+        assert_eq!(
+            asus_rog::parse_asus_battery_response(&rog_dis, 0x07),
+            Some((85, ChargeState::Discharging, true))
+        );
+
+        // ASUS ROG charging: byte[5] = 62%, byte[10] = 1
+        let mut rog_chg = vec![0u8; 64];
+        rog_chg[1] = 0x12;
+        rog_chg[2] = 0x07;
+        rog_chg[5] = 62;
+        rog_chg[10] = 0x01;
+        assert_eq!(
+            asus_rog::parse_asus_battery_response(&rog_chg, 0x07),
+            Some((62, ChargeState::Charging, true))
+        );
+
+        // ASUS ROG keyboard (0x12, 0x01) offline (0%)
+        let mut rog_off = vec![0u8; 64];
+        rog_off[1] = 0x12;
+        rog_off[2] = 0x01;
+        rog_off[5] = 0;
+        assert_eq!(
+            asus_rog::parse_asus_battery_response(&rog_off, 0x01),
+            Some((0, ChargeState::Unknown, false))
+        );
+
+        // Nintendo Switch Pro Controller / Joy-Con Input Report 0x30
+        // 0x60 = Medium (75%), discharging, battery-powered
+        assert_eq!(
+            nintendo::parse_nintendo_input_report(&[0x30, 0x01, 0x60, 0x00]),
+            Some((75, ChargeState::Discharging, false))
+        );
+        // 0x51 = Low (50%) + charging bit (0x10) + USB power (0x01)
+        assert_eq!(
+            nintendo::parse_nintendo_input_report(&[0x21, 0x02, 0x51, 0x00]),
+            Some((50, ChargeState::Charging, true))
+        );
+        // 0x91 = Full (100%) + charging bit (0x10) + USB power (0x01)
+        assert_eq!(
+            nintendo::parse_nintendo_input_report(&[0x30, 0x03, 0x91, 0x00]),
+            Some((100, ChargeState::Full, true))
+        );
+        // Unrelated report ID ignored
+        assert_eq!(nintendo::parse_nintendo_input_report(&[0x3F, 0x01, 0x80]), None);
+
+        // Glorious Model O/D Wireless 0x83 request & response
+        let g_req = glorious::build_glorious_battery_request(65);
+        assert_eq!(g_req.len(), 65);
+        assert_eq!(g_req[6], 0x83);
+
+        let mut g_dis = vec![0u8; 65];
+        g_dis[1] = 0xA1;
+        g_dis[4] = 0x02;
+        g_dis[6] = 0x83;
+        g_dis[7] = 0x00;
+        g_dis[8] = 73;
+        assert_eq!(
+            glorious::parse_glorious_battery_response(&g_dis),
+            Some((Some(73), ChargeState::Discharging, true))
+        );
+
+        let mut g_chg = g_dis.clone();
+        g_chg[7] = 0x01;
+        g_chg[8] = 91;
+        assert_eq!(
+            glorious::parse_glorious_battery_response(&g_chg),
+            Some((Some(91), ChargeState::Charging, true))
+        );
+
+        let mut g_sleep = g_dis.clone();
+        g_sleep[7] = 0x03;
+        assert_eq!(
+            glorious::parse_glorious_battery_response(&g_sleep),
+            Some((None, ChargeState::Unknown, false))
+        );
     }
 
     #[test]

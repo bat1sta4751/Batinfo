@@ -39,6 +39,7 @@ enum HitAction {
     ToggleStartup,
     ToggleAutoDetectState,
     ToggleHideOffline,
+    ToggleRememberLastBattery,
     SetPollInterval(u32),
     CopyDiagnostics,
     Quit,
@@ -257,7 +258,7 @@ fn desired_logical_height(state: &PopupState) -> f32 {
             }
         }
         PopupTab::Settings => {
-            let mut h = 324.0;
+            let mut h = 378.0;
             if state.settings.ignored_device_count() > 0 {
                 h += 38.0;
             }
@@ -574,6 +575,15 @@ fn handle_action(hwnd: Hwnd, state: &mut PopupState, action: HitAction) {
                 win32::PostMessageW(state.tray_hwnd, state.wm_tray_refresh, 0, 0);
             }
         }
+        HitAction::ToggleRememberLastBattery => {
+            let enabled = state.settings.remember_last_battery();
+            state.settings.set_remember_last_battery(!enabled);
+            state.devices = state.monitor.get_snapshot();
+            resize_and_position(hwnd, state);
+            unsafe {
+                win32::PostMessageW(state.tray_hwnd, state.wm_tray_refresh, 0, 0);
+            }
+        }
         HitAction::SetPollInterval(secs) => {
             state.monitor.update_poll_interval(secs);
         }
@@ -851,6 +861,7 @@ fn draw_overview(canvas: &Canvas, state: &mut PopupState, w: f32, mut y: f32, s:
         let state_extra = match dev.charge_state {
             ChargeState::Charging => " · Charging ⚡",
             ChargeState::Full => " · Full",
+            _ if !dev.is_online && dev.is_last_known => " · Last known",
             _ if !dev.is_online && dev.battery_percent.is_none() => " · Disconnected / Off",
             _ if !dev.is_online => " · Sleeping",
             _ if dev.battery_percent.is_none() && dev.connection == ConnectionKind::UsbDongle => " · No battery API",
@@ -991,6 +1002,8 @@ fn draw_manage_devices(canvas: &Canvas, state: &mut PopupState, w: f32, mut y: f
         );
         let meta = if dev.provider_name == "Not connected" {
             "Not connected".to_string()
+        } else if dev.provider_name == "Last known" {
+            dev.status_label()
         } else {
             format!("{} · {}", dev.provider_name, dev.status_label())
         };
@@ -1150,7 +1163,7 @@ fn draw_checkbox(canvas: &Canvas, rect: RectF, checked: bool, t: ThemePalette, s
 fn draw_settings(canvas: &Canvas, state: &mut PopupState, w: f32, mut y: f32, s: f32) -> f32 {
     let t = state.theme;
 
-    let toggles: [(&str, bool, HitAction); 3] = [
+    let toggles: [(&str, bool, HitAction); 4] = [
         (
             "Start automatically with Windows",
             SettingsService::is_start_with_windows_enabled(),
@@ -1165,6 +1178,11 @@ fn draw_settings(canvas: &Canvas, state: &mut PopupState, w: f32, mut y: f32, s:
             "Auto-hide disconnected devices",
             state.settings.hide_offline_devices(),
             HitAction::ToggleHideOffline,
+        ),
+        (
+            "Remember last battery when disconnected",
+            state.settings.remember_last_battery(),
+            HitAction::ToggleRememberLastBattery,
         ),
     ];
 

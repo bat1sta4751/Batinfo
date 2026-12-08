@@ -34,12 +34,15 @@ fn lookup_known_razer(pid: u16) -> Option<RazerModel> {
         0x00B8 => RazerModel { canonical_id: "razer:viper_v3_hyperspeed", name: "Razer Viper V3 HyperSpeed", tx_id: 0x1F, kind: PeripheralKind::Mouse, is_dongle: true },
         0x00C2 => RazerModel { canonical_id: "razer:deathadder_v3_hyperspeed", name: "Razer DeathAdder V3 HyperSpeed", tx_id: 0x1F, kind: PeripheralKind::Mouse, is_dongle: false },
         0x00C3 => RazerModel { canonical_id: "razer:deathadder_v3_hyperspeed", name: "Razer DeathAdder V3 HyperSpeed", tx_id: 0x1F, kind: PeripheralKind::Mouse, is_dongle: true },
+        0x00BF => RazerModel { canonical_id: "razer:deathadder_v4_pro", name: "Razer DeathAdder V4 Pro", tx_id: 0x1F, kind: PeripheralKind::Mouse, is_dongle: true },
+        0x00F0 => RazerModel { canonical_id: "razer:deathadder_v4_pro", name: "Razer DeathAdder V4 Pro", tx_id: 0x1F, kind: PeripheralKind::Mouse, is_dongle: false },
 
         0x00AA => RazerModel { canonical_id: "razer:basilisk_v3_pro", name: "Razer Basilisk V3 Pro", tx_id: 0x1F, kind: PeripheralKind::Mouse, is_dongle: false },
         0x00AB => RazerModel { canonical_id: "razer:basilisk_v3_pro", name: "Razer Basilisk V3 Pro", tx_id: 0x1F, kind: PeripheralKind::Mouse, is_dongle: true },
         0x00CC => RazerModel { canonical_id: "razer:basilisk_v3_pro_35k", name: "Razer Basilisk V3 Pro 35K", tx_id: 0x1F, kind: PeripheralKind::Mouse, is_dongle: false },
         0x00CD => RazerModel { canonical_id: "razer:basilisk_v3_pro_35k", name: "Razer Basilisk V3 Pro 35K", tx_id: 0x1F, kind: PeripheralKind::Mouse, is_dongle: true },
         0x00BA => RazerModel { canonical_id: "razer:basilisk_v3_x_hyperspeed", name: "Razer Basilisk V3 X HyperSpeed", tx_id: 0x1F, kind: PeripheralKind::Mouse, is_dongle: true },
+        0x0083 => RazerModel { canonical_id: "razer:basilisk_x_hyperspeed", name: "Razer Basilisk X HyperSpeed", tx_id: 0x1F, kind: PeripheralKind::Mouse, is_dongle: true },
 
         0x00A7 => RazerModel { canonical_id: "razer:naga_v2_pro", name: "Razer Naga V2 Pro", tx_id: 0x1F, kind: PeripheralKind::Mouse, is_dongle: false },
         0x00A8 => RazerModel { canonical_id: "razer:naga_v2_pro", name: "Razer Naga V2 Pro", tx_id: 0x1F, kind: PeripheralKind::Mouse, is_dongle: true },
@@ -71,6 +74,18 @@ fn lookup_known_razer(pid: u16) -> Option<RazerModel> {
 
         0x0073 => RazerModel { canonical_id: "razer:mamba_wireless", name: "Razer Mamba Wireless", tx_id: 0x3F, kind: PeripheralKind::Mouse, is_dongle: false },
         0x0072 => RazerModel { canonical_id: "razer:mamba_wireless", name: "Razer Mamba Wireless", tx_id: 0x3F, kind: PeripheralKind::Mouse, is_dongle: true },
+        0x0059 => RazerModel { canonical_id: "razer:lancehead_wireless", name: "Razer Lancehead Wireless", tx_id: 0x3F, kind: PeripheralKind::Mouse, is_dongle: false },
+        0x005A => RazerModel { canonical_id: "razer:lancehead_wireless", name: "Razer Lancehead Wireless", tx_id: 0x3F, kind: PeripheralKind::Mouse, is_dongle: true },
+
+        // Wireless Headsets (Razer 90-byte HID feature report protocol)
+        0x051A => RazerModel { canonical_id: "razer:nari_ultimate", name: "Razer Nari Ultimate", tx_id: 0x1F, kind: PeripheralKind::Headset, is_dongle: true },
+        0x051C => RazerModel { canonical_id: "razer:nari", name: "Razer Nari", tx_id: 0x1F, kind: PeripheralKind::Headset, is_dongle: true },
+        0x051E => RazerModel { canonical_id: "razer:nari_essential", name: "Razer Nari Essential", tx_id: 0x1F, kind: PeripheralKind::Headset, is_dongle: true },
+        0x0528 => RazerModel { canonical_id: "razer:blackshark_v2_pro_2020", name: "Razer BlackShark V2 Pro (2020)", tx_id: 0x1F, kind: PeripheralKind::Headset, is_dongle: true },
+        0x0555 => RazerModel { canonical_id: "razer:blackshark_v2_pro_2023", name: "Razer BlackShark V2 Pro (2023)", tx_id: 0x1F, kind: PeripheralKind::Headset, is_dongle: true },
+        0x053A => RazerModel { canonical_id: "razer:barracuda_pro", name: "Razer Barracuda Pro", tx_id: 0x1F, kind: PeripheralKind::Headset, is_dongle: true },
+        0x0574 => RazerModel { canonical_id: "razer:barracuda_x_chroma", name: "Razer Barracuda X Chroma", tx_id: 0x1F, kind: PeripheralKind::Headset, is_dongle: true },
+        0x053E => RazerModel { canonical_id: "razer:kraken_v3_pro", name: "Razer Kraken V3 Pro", tx_id: 0x1F, kind: PeripheralKind::Headset, is_dongle: true },
 
         // Wireless Keyboards
         0x0258 => RazerModel { canonical_id: "razer:blackwidow_v3_pro", name: "Razer BlackWidow V3 Pro", tx_id: 0x1F, kind: PeripheralKind::Keyboard, is_dongle: false },
@@ -173,8 +188,9 @@ fn clean_razer_name(raw: &str) -> String {
 fn try_query_razer(handle: &OwnedHandle, dev: &HidDeviceDescriptor, canonical_id: &str) -> Option<DeviceBatteryInfo> {
     let known = lookup_known_razer(dev.product_id);
     let tx_ids: &[u8] = match &known {
+        Some(m) if m.kind == PeripheralKind::Headset => &[m.tx_id, 0xFF, 0x3F],
         Some(m) => &[m.tx_id],
-        None => &[0x1F, 0x3F],
+        None => &[0x1F, 0x3F, 0xFF],
     };
 
     let (name, kind, is_dongle) = match &known {
@@ -249,6 +265,8 @@ fn try_query_razer(handle: &OwnedHandle, dev: &HidDeviceDescriptor, canonical_id
             is_approximate: false,
             charge_state,
             is_online: true,
+            is_last_known: false,
+            offline_cached_percent: None,
             vendor_id: dev.vendor_id,
             product_id: dev.product_id,
             last_updated: Instant::now(),
@@ -267,6 +285,8 @@ fn try_query_razer(handle: &OwnedHandle, dev: &HidDeviceDescriptor, canonical_id
             is_approximate: false,
             charge_state: ChargeState::Unknown,
             is_online: false,
+            is_last_known: false,
+            offline_cached_percent: None,
             vendor_id: dev.vendor_id,
             product_id: dev.product_id,
             last_updated: Instant::now(),

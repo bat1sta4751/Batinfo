@@ -50,6 +50,7 @@ fn lookup_known_corsair(pid: u16) -> Option<(&'static str, PeripheralKind, Corsa
         0x1BB0 => ("Corsair K70 Pro Mini Wireless", PeripheralKind::Keyboard, CorsairProtocol::Slipstream { multi_slot: false }, false),
         0x1BAB => ("Corsair K100 Air Wireless", PeripheralKind::Keyboard, CorsairProtocol::Slipstream { multi_slot: false }, true),
         0x1BAC => ("Corsair K100 Air Wireless", PeripheralKind::Keyboard, CorsairProtocol::Slipstream { multi_slot: false }, false),
+        0x2B01 => ("Corsair K70 Core TKL Wireless", PeripheralKind::Keyboard, CorsairProtocol::Slipstream { multi_slot: false }, false),
 
         // Slipstream Wireless Mice
         0x1B7D => ("Corsair Dark Core RGB Pro", PeripheralKind::Mouse, CorsairProtocol::Slipstream { multi_slot: false }, true),
@@ -71,8 +72,8 @@ fn lookup_known_corsair(pid: u16) -> Option<(&'static str, PeripheralKind, Corsa
         0x1BB6 => ("Corsair Darkstar Wireless", PeripheralKind::Mouse, CorsairProtocol::Slipstream { multi_slot: false }, false),
         0x1BC0 => ("Corsair M75 Air Wireless", PeripheralKind::Mouse, CorsairProtocol::Slipstream { multi_slot: false }, true),
         0x1BC1 => ("Corsair M75 Air Wireless", PeripheralKind::Mouse, CorsairProtocol::Slipstream { multi_slot: false }, false),
-        0x1BC6 => ("Corsair M75 Wireless", PeripheralKind::Mouse, CorsairProtocol::Slipstream { multi_slot: false }, true),
-        0x1BC7 => ("Corsair M75 Wireless", PeripheralKind::Mouse, CorsairProtocol::Slipstream { multi_slot: false }, false),
+        0x1BC6 | 0x1BF1 => ("Corsair M75 Wireless", PeripheralKind::Mouse, CorsairProtocol::Slipstream { multi_slot: false }, true),
+        0x1BC7 | 0x1BF0 => ("Corsair M75 Wireless", PeripheralKind::Mouse, CorsairProtocol::Slipstream { multi_slot: false }, false),
 
         // Multi-device Slipstream USB receivers (can pair mouse + keyboard + headset simultaneously)
         0x1B7A | 0x1BA6 | 0x1B81 => ("Corsair Slipstream Wireless", PeripheralKind::Other, CorsairProtocol::Slipstream { multi_slot: true }, false),
@@ -160,6 +161,8 @@ impl BatteryProvider for CorsairProvider {
                             is_approximate: false,
                             charge_state: ChargeState::Unknown,
                             is_online: false,
+                            is_last_known: false,
+                            offline_cached_percent: None,
                             vendor_id: dev.vendor_id,
                             product_id: dev.product_id,
                             last_updated: Instant::now(),
@@ -191,6 +194,7 @@ fn auto_detect_corsair(dev: &HidDeviceDescriptor) -> Option<(String, PeripheralK
         || lower.contains("hs80")
         || lower.contains("hs65")
         || lower.contains("hs55")
+        || lower.contains("void")
         || lower.contains("wireless")
         || lower.contains("slipstream")
     {
@@ -251,6 +255,8 @@ fn query_legacy_headset(handle: &OwnedHandle, dev: &HidDeviceDescriptor, name: &
         is_approximate: false,
         charge_state: state,
         is_online: true,
+        is_last_known: false,
+        offline_cached_percent: None,
         vendor_id: dev.vendor_id,
         product_id: dev.product_id,
         last_updated: Instant::now(),
@@ -405,6 +411,8 @@ fn query_slipstream(
             is_approximate: false,
             charge_state,
             is_online: true,
+            is_last_known: false,
+            offline_cached_percent: None,
             vendor_id: dev.vendor_id,
             product_id: dev.product_id,
             last_updated: Instant::now(),

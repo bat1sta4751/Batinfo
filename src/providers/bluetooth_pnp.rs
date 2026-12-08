@@ -42,11 +42,12 @@ impl BatteryProvider for BluetoothPnpProvider {
             };
 
             // When Windows reports the paired Bluetooth device is NOT connected (DEVPKEY_Device_IsConnected == false),
-            // clear the stale cached percentage and report it as Disconnected / Off instead of falsely showing green.
-            let (battery_percent, charge_state, is_online) = if any_connected {
-                (Some(best.battery_percent), ChargeState::Discharging, true)
+            // clear the live percentage and report it as Disconnected / Off, while preserving Windows' cached
+            // DEVPKEY_Bluetooth_Battery value in `offline_cached_percent` for the optional "Remember last battery" mode.
+            let (battery_percent, charge_state, is_online, offline_cached_percent) = if any_connected {
+                (Some(best.battery_percent), ChargeState::Discharging, true, None)
             } else {
-                (None, ChargeState::Unknown, false)
+                (None, ChargeState::Unknown, false, Some(best.battery_percent))
             };
 
             results.push(DeviceBatteryInfo {
@@ -59,6 +60,8 @@ impl BatteryProvider for BluetoothPnpProvider {
                 is_approximate: false,
                 charge_state,
                 is_online,
+                is_last_known: false,
+                offline_cached_percent,
                 vendor_id: 0,
                 product_id: 0,
                 last_updated: Instant::now(),
