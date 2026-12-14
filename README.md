@@ -3,7 +3,7 @@
 [![Version](https://img.shields.io/badge/version-1.1.0-0078D4)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D4)](#installation)
 [![Dependencies](https://img.shields.io/badge/crates-0%20external-2ea44f)](#building-from-source)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 
 A lightweight, pure-Rust Windows system-tray utility that monitors battery levels across your wireless peripherals — mice, keyboards, headsets, earbuds, and controllers — without heavy vendor suites.
 
@@ -85,4 +85,4 @@ Batinfo/
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [GNU General Public License v3.0 (GPL-3.0)](LICENSE).

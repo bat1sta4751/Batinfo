@@ -969,7 +969,7 @@ impl WizardState {
             x,
             w,
             "License Agreement",
-            "Please review the MIT License before installing Batinfo.",
+            "Please review the GNU General Public License v3.0 before installing Batinfo.",
         );
 
         let box_x = x;
@@ -1065,7 +1065,7 @@ impl WizardState {
 
         self.draw_checkbox_glyph(c, s, x + 14.0, chk_y + 10.0, self.license_accepted);
         c.draw_text(
-            "I accept the terms of the MIT License",
+            "I accept the terms of the GPL-3.0 License",
             RectF::new((x + 42.0) * s, chk_y * s, (w - 54.0) * s, 38.0 * s),
             12.5 * s,
             self.license_accepted,
