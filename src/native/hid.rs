@@ -161,6 +161,13 @@ pub fn get_hid_guid() -> Option<Guid> {
     Some(guid)
 }
 
+/// Returns true if a Windows HID device interface path belongs to a Classic Bluetooth (`00001124`)
+/// or Bluetooth Low Energy (`00001812` / `bth`) transport.
+pub fn is_bluetooth_hid_path(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    lower.contains("bth") || lower.contains("00001124-") || lower.contains("00001812-")
+}
+
 pub fn open_device(path: &str, read: bool, write: bool, overlapped: bool) -> OwnedHandle {
     let mut access = 0u32;
     if read {

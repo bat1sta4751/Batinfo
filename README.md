@@ -1,6 +1,6 @@
 # Batinfo
 
-[![Version](https://img.shields.io/badge/version-1.1.0-0078D4)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.1-0078D4)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D4)](#installation)
 [![Dependencies](https://img.shields.io/badge/crates-0%20external-2ea44f)](#building-from-source)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -21,15 +21,15 @@ A lightweight, pure-Rust Windows system-tray utility that monitors battery level
 
 ## Installation
 
-Download from the latest **v1.1.0** GitHub Release:
+Download from the latest **v1.1.1** GitHub Release:
 
-1. **Windows Setup Wizard (`Batinfo-1.1.0-Setup.exe`)** — Recommended
+1. **Windows Setup Wizard (`Batinfo-1.1.1-Setup.exe`)** — Recommended
    - Modern dark/light-themed multi-step installer (`Welcome` → `License` → `Location` → `Options` → `Installing` → `Finish`) with upgrade detection and a matching Uninstaller Wizard.
    - Defaults to a per-user install in `%LocalAppData%\Programs\Batinfo` (no admin rights required) with custom folder browsing and live disk-space check.
    - Optional Start Menu shortcut, Desktop shortcut, and Start with Windows toggle.
    - Registers cleanly in **Windows Settings → Installed Apps** with `QuietUninstallString` support.
    - Silent CLI flags supported: `/S` (`--silent`), `/U` (`--uninstall`), `/D=<path>` (`--dir=<path>`), `--desktop`, `--no-startup`, `--no-launch`, and `--remove-data`.
-2. **Standalone Portable (`Batinfo-1.1.0-Portable.zip`)**
+2. **Standalone Portable (`Batinfo-1.1.1-Portable.zip`)**
    - Extract anywhere and run `Batinfo.exe`.
    - Includes `portable.txt`, storing `settings.json` in the same folder instead of `%LocalAppData%\Batinfo`.
 
@@ -65,14 +65,14 @@ Requires Rust (`stable-x86_64-pc-windows-gnu` or `msvc`, Edition 2024):
 cargo test
 
 # Build official release (Installer + Portable + ZIP + SHA256SUMS)
-pwsh -File scripts\build-release.ps1 -Version 1.1.0
+pwsh -File scripts\build-release.ps1 -Version 1.1.1
 ```
 
 ## Project Layout
 
 ```text
 Batinfo/
-├── Cargo.toml                  # Main Batinfo application manifest (v1.1.0)
+├── Cargo.toml                  # Main Batinfo application manifest (v1.1.1)
 ├── src/                        # Pure-Rust source (native Win32/HID, providers, services, UI)
 ├── installer/                  # Native pure-Rust Windows installer & uninstaller
 ├── assets/                     # Application icon (batinfo.ico)

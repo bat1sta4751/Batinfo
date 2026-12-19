@@ -859,6 +859,116 @@ mod tests {
     }
 
     #[test]
+    fn test_utf8_tooltip_truncation_and_offline_alert_suppression() {
+        let long_utf8_name = format!("Café™ Gaming Headset 日本語 {} ⚡", "é".repeat(60));
+        let dev = DeviceBatteryInfo {
+            id: "utf8:hs".into(),
+            name: long_utf8_name,
+            provider_name: "Test".into(),
+            kind: PeripheralKind::Headset,
+            connection: ConnectionKind::Bluetooth,
+            battery_percent: Some(10),
+            is_approximate: false,
+            charge_state: ChargeState::Discharging,
+            is_online: false,
+            is_last_known: false,
+            offline_cached_percent: None,
+            vendor_id: 0,
+            product_id: 0,
+            last_updated: Instant::now(),
+            precision_rank: 90,
+        };
+
+        let tip = build_tray_tooltip(&[dev.clone(), dev.clone()]);
+        assert!(tip.chars().count() <= 127);
+
+        let tmp = std::env::temp_dir().join(format!("batinfo_offline_alert_{}.json", std::process::id()));
+        let svc = SettingsService::new(Some(tmp.clone()));
+        svc.set_device_alert_enabled("utf8:hs", true);
+        svc.set_device_alert_threshold("utf8:hs", 25);
+        let mut alerted = HashSet::new();
+        assert!(evaluate_low_battery_alerts(&[dev], &svc, &mut alerted).is_empty());
+        let _ = std::fs::remove_file(tmp);
+    }
+
+    #[test]
+    fn test_vanished_device_moves_percent_to_offline_cached() {
+        let tmp = std::env::temp_dir().join(format!("batinfo_vanish_test_{}.json", std::process::id()));
+        let svc = SettingsService::new(Some(tmp.clone()));
+        let cache = std::sync::Mutex::new(std::collections::HashMap::new());
+
+        let online = DeviceBatteryInfo {
+            id: "logitech:gpro".into(),
+            name: "G PRO X".into(),
+            provider_name: "Logitech HID++".into(),
+            kind: PeripheralKind::Mouse,
+            connection: ConnectionKind::UsbDongle,
+            battery_percent: Some(55),
+            is_approximate: false,
+            charge_state: ChargeState::Discharging,
+            is_online: true,
+            is_last_known: false,
+            offline_cached_percent: None,
+            vendor_id: 0x046D,
+            product_id: 0xC547,
+            last_updated: Instant::now(),
+            precision_rank: 100,
+        };
+        assert!(crate::services::monitor::merge_into_cache(&cache, &svc, vec![online]));
+        // Device disappears on next poll
+        assert!(crate::services::monitor::merge_into_cache(&cache, &svc, vec![]));
+
+        let raw_list: Vec<DeviceBatteryInfo> = cache.lock().unwrap().values().cloned().collect();
+        assert_eq!(raw_list.len(), 1);
+        assert!(!raw_list[0].is_online);
+        assert_eq!(raw_list[0].battery_percent, None);
+        assert_eq!(raw_list[0].offline_cached_percent, Some(55));
+
+        // RememberLastBattery OFF -> stays None
+        let snap_off = build_effective_snapshot(raw_list.clone(), &svc);
+        assert_eq!(snap_off[0].battery_percent, None);
+        assert!(!snap_off[0].is_last_known);
+
+        // RememberLastBattery ON -> restores 55% as Last known
+        svc.set_remember_last_battery(true);
+        let snap_on = build_effective_snapshot(raw_list, &svc);
+        assert_eq!(snap_on[0].battery_percent, Some(55));
+        assert!(snap_on[0].is_last_known);
+
+        let _ = std::fs::remove_file(tmp);
+    }
+
+    #[test]
+    fn test_bluetooth_hid_path_and_asus_compact_layout() {
+        use crate::native::hid::is_bluetooth_hid_path;
+        assert!(is_bluetooth_hid_path(r"\\?\hid#{00001124-0000-1000-8000-00805f9b34fb}_vid&0002057e"));
+        assert!(is_bluetooth_hid_path(r"\\?\hid#{00001812-0000-1000-8000-00805f9b34fb}_dev_vid&02046d"));
+        assert!(is_bluetooth_hid_path(r"\\?\hid#bthenum#1234"));
+        assert!(!is_bluetooth_hid_path(r"\\?\hid#vid_057e&pid_2009#6&1234&0&0000"));
+
+        // Compact ASUS ROG layout: pct in offset+3 (byte[4]=85), charging flag in offset+4 (byte[5]=1)
+        let mut rog_compact = vec![0u8; 64];
+        rog_compact[1] = 0x12;
+        rog_compact[2] = 0x07;
+        rog_compact[4] = 85;
+        rog_compact[5] = 1;
+        assert_eq!(
+            asus_rog::parse_asus_battery_response(&rog_compact, 0x07),
+            Some((85, ChargeState::Charging, true))
+        );
+
+        // Standard layout at 1% discharging must NOT be misinterpreted as compact layout
+        let mut rog_one_pct = vec![0u8; 64];
+        rog_one_pct[1] = 0x12;
+        rog_one_pct[2] = 0x07;
+        rog_one_pct[5] = 1;
+        assert_eq!(
+            asus_rog::parse_asus_battery_response(&rog_one_pct, 0x07),
+            Some((1, ChargeState::Discharging, true))
+        );
+    }
+
+    #[test]
     #[ignore]
     fn diag_dump_connected_devices() {
         let settings = std::sync::Arc::new(SettingsService::new(None));

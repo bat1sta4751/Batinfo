@@ -125,6 +125,7 @@ struct WizardState {
     uninstall_dir: PathBuf,
     uninstall_data_exists: bool,
     opt_remove_data: bool,
+    uninstall_succeeded: bool,
 
     // License scrolling
     license_scroll: f32,
@@ -418,7 +419,10 @@ impl WizardState {
             }
             match self.page {
                 WizardPage::Installing => self.set_page(WizardPage::Finish),
-                WizardPage::Uninstalling => self.set_page(WizardPage::UninstallDone),
+                WizardPage::Uninstalling => {
+                    self.uninstall_succeeded = true;
+                    self.set_page(WizardPage::UninstallDone);
+                }
                 _ => self.invalidate(),
             }
             return;
@@ -1957,9 +1961,7 @@ pub fn run_wizard(cli: &CliArgs) {
         right: (LOGICAL_W * scale).round() as i32,
         bottom: (LOGICAL_H * scale).round() as i32,
     };
-    unsafe {
-        win32::AdjustWindowRectEx(&mut rc, style, 0, 0);
-    }
+    win32::adjust_window_rect_for_dpi(&mut rc, style, 0, dpi);
     let win_w = rc.right - rc.left;
     let win_h = rc.bottom - rc.top;
     let sx = unsafe { win32::GetSystemMetrics(SM_CXSCREEN) };
@@ -2075,6 +2077,7 @@ pub fn run_wizard(cli: &CliArgs) {
         uninstall_dir,
         uninstall_data_exists: data_exists,
         opt_remove_data: cli.remove_data && data_exists,
+        uninstall_succeeded: false,
         license_scroll: 0.0,
         license_max_scroll: 0.0,
         dragging_scrollbar: false,
@@ -2342,6 +2345,9 @@ unsafe extern "system" fn wizard_wnd_proc(
                 }
                 if !boxed.icon_sidebar.is_null() {
                     win32::DestroyIcon(boxed.icon_sidebar);
+                }
+                if boxed.uninstall_succeeded {
+                    ops::schedule_self_delete(&boxed.uninstall_dir);
                 }
                 win32::PostQuitMessage(0);
             }

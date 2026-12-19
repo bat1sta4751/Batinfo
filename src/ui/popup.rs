@@ -304,7 +304,7 @@ fn resize_and_position(hwnd: Hwnd, state: &mut PopupState) {
         let y = if work.top > mi.rcMonitor.top + 10 {
             work.top + margin
         } else {
-            work.bottom - h - margin
+            (work.bottom - h - margin).max(work.top + margin)
         };
         (x, y)
     } else {
@@ -440,6 +440,15 @@ fn hit_test(regions: &[(RectF, HitAction)], x: f32, y: f32) -> Option<HitAction>
         }
     }
     None
+}
+
+fn push_body_hit_region(regions: &mut Vec<(RectF, HitAction)>, rect: RectF, action: HitAction) {
+    let bottom = rect.y + rect.height;
+    if bottom <= HEADER_HEIGHT {
+        return;
+    }
+    let top = rect.y.max(HEADER_HEIGHT);
+    regions.push((RectF::new(rect.x, top, rect.width, bottom - top), action));
 }
 
 fn handle_action(hwnd: Hwnd, state: &mut PopupState, action: HitAction) {
@@ -658,7 +667,6 @@ fn draw_ui(canvas: &Canvas, state: &mut PopupState, w: f32, h: f32, s: f32) {
     state.hit_regions.clear();
 
     canvas.clear(t.window_bg);
-    canvas.draw_rounded_rect(srect(RectF::new(0.5, 0.5, w - 1.0, h - 1.0), s), 8.0 * s, t.window_border, 1.0);
 
     let mut y = HEADER_HEIGHT - state.scroll_y;
     let body_start = y;
@@ -716,6 +724,8 @@ fn draw_ui(canvas: &Canvas, state: &mut PopupState, w: f32, h: f32, s: f32) {
         HitAction::ToggleSettings,
         s,
     );
+
+    canvas.draw_rounded_rect(srect(RectF::new(0.5, 0.5, w - 1.0, h - 1.0), s), 8.0 * s, t.window_border, 1.0);
 }
 
 fn compute_subtitle(state: &PopupState) -> String {
@@ -918,11 +928,7 @@ fn draw_overview(canvas: &Canvas, state: &mut PopupState, w: f32, mut y: f32, s:
             STRING_ALIGNMENT_CENTER,
             true,
         );
-        if pin_rect.y + pin_rect.height > HEADER_HEIGHT {
-            state
-                .hit_regions
-                .push((pin_rect, HitAction::TogglePinDevice(dev.id.clone())));
-        }
+        push_body_hit_region(&mut state.hit_regions, pin_rect, HitAction::TogglePinDevice(dev.id.clone()));
 
         let track = RectF::new(card.x + 60.0, card.y + 52.0, card.width - 146.0, 6.0);
         canvas.fill_rounded_rect(srect(track, s), 3.0 * s, t.track_bg);
@@ -983,11 +989,11 @@ fn draw_manage_devices(canvas: &Canvas, state: &mut PopupState, w: f32, mut y: f
         let toggle_zone = RectF::new(row.x, row.y, row.width - 114.0, 46.0);
 
         draw_checkbox(canvas, cb_rect, checked, t, s);
-        if toggle_zone.y + toggle_zone.height > HEADER_HEIGHT {
-            state
-                .hit_regions
-                .push((toggle_zone, HitAction::ToggleSelectDevice(dev.id.clone())));
-        }
+        push_body_hit_region(
+            &mut state.hit_regions,
+            toggle_zone,
+            HitAction::ToggleSelectDevice(dev.id.clone()),
+        );
 
         canvas.draw_text(
             &dev.name,
@@ -1075,11 +1081,11 @@ fn draw_manage_devices(canvas: &Canvas, state: &mut PopupState, w: f32, mut y: f
             STRING_ALIGNMENT_CENTER,
             true,
         );
-        if alert_toggle_zone.y + alert_toggle_zone.height > HEADER_HEIGHT {
-            state
-                .hit_regions
-                .push((alert_toggle_zone, HitAction::ToggleAlertEnabled(dev.id.clone())));
-        }
+        push_body_hit_region(
+            &mut state.hit_regions,
+            alert_toggle_zone,
+            HitAction::ToggleAlertEnabled(dev.id.clone()),
+        );
 
         if alert_cfg.enabled {
             let minus_rect = RectF::new(row.x + row.width - 108.0, row.y + 53.0, 26.0, 24.0);
@@ -1204,9 +1210,7 @@ fn draw_settings(canvas: &Canvas, state: &mut PopupState, w: f32, mut y: f32, s:
             STRING_ALIGNMENT_NEAR,
             true,
         );
-        if card.y + card.height > HEADER_HEIGHT {
-            state.hit_regions.push((card, action));
-        }
+        push_body_hit_region(&mut state.hit_regions, card, action);
         y += 54.0;
     }
 
@@ -1351,9 +1355,7 @@ fn draw_pill_btn(
         STRING_ALIGNMENT_CENTER,
         true,
     );
-    if rect.y + rect.height > HEADER_HEIGHT {
-        state.hit_regions.push((rect, action));
-    }
+    push_body_hit_region(&mut state.hit_regions, rect, action);
 }
 
 /// Draws crisp, DPI-scaled vector icons inside the 38x38 device badge circle

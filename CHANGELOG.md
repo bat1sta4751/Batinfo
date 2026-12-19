@@ -2,6 +2,36 @@
 
 All notable changes to **Batinfo** will be documented in this file.
 
+## v1.1.1 (2026-12-19)
+
+### Tray & Notifications
+- **Recover tray icons after `explorer.exe` restarts**: Handle Windows `TaskbarCreated` message so pinned and main tray icons automatically re-register.
+- **UTF-8 safe tray tooltips**: Switch `build_tray_tooltip` from byte-based `.len()` / `.truncate(117)` to character-based truncation to prevent panics on multi-byte device names (e.g., `™`, `·`, accented, or CJK characters).
+- **Offline low-battery alert suppression**: Suppress low-battery notifications for all offline (`!is_online`) peripherals, not only `is_last_known` entries.
+
+### Setup & Uninstaller Wizard
+- **Deferred `Uninstall.exe` self-deletion**: Move self-deletion into `schedule_self_delete` (with a bounded retry loop) and trigger it only after the uninstaller wizard exits or silent uninstall succeeds, fixing orphaned `Uninstall.exe` files.
+- **Propagate `Uninstall.exe` copy errors**: Return an error if copying the uninstaller into the install directory fails instead of silently ignoring it.
+- **DPI-aware window sizing**: Use `AdjustWindowRectExForDpi` (with `AdjustWindowRectEx` fallback) when sizing the setup wizard window.
+- **Stricter install-path validation**: Reject stray `:` characters after index 1 in `validate_install_dir`.
+
+### Settings, Monitor & Popup UI
+- **Atomic settings writes & device-name persistence**: Write `settings.json` atomically via a `.json.tmp` file + rename, and persist `remember_device_name` updates immediately when names are added or changed.
+- **Clear stale readings for vanished devices**: Move `battery_percent` to `offline_cached_percent` when a device disappears from polling so offline peripherals no longer show stale percentages as `Sleeping` while `RememberLastBattery` is disabled.
+- **Popup clipping, border order, and clamping**: Clip scrolled body hit regions below `HEADER_HEIGHT`, draw the window border after header/body fills, and clamp popup `y` positioning to `work.top + margin`.
+
+### Peripheral Provider Fixes
+- **ASUS ROG**: Removed wired-only PID `0x197B` from the wireless mouse table and fixed `parse_asus_battery_response` compact-layout parsing (avoiding misreading a `1` charging flag as `1%` battery and removing a redundant charging check).
+- **Logitech**: Fixed swapped headset PIDs between G435 (`0x0ACB`) and G535 (`0x0AC4` / `0x0AC7`).
+- **Nintendo & Standard HID**: Added Classic Bluetooth (`00001124-`) and BLE (`00001812-`) HID path detection via `hid::is_bluetooth_hid_path` (and removed a redundant `Wired` branch in `nintendo.rs`).
+- **Attack Shark / Beken**: Synchronously seed the Beken X11 battery cache once before spawning the background listener so the first poll sees battery immediately.
+- **Xbox**: Fixed XInput HID fallback matching on non-contiguous controller slots.
+- **Corsair**: Made auto-detection suffix stripping case-insensitive and added `USB Receiver`.
+- **Bluetooth PnP**: Deprioritized `0%` duplicate nodes when choosing the best Bluetooth battery node.
+
+### Licensing
+- **Relicensed under GPL-3.0**: Updated project license and Setup Wizard license agreement from MIT to GNU General Public License v3.0.
+
 ## v1.1.0 (2026-12-08)
 
 ### New Features

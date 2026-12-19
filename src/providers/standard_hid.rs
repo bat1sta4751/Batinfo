@@ -97,7 +97,7 @@ impl BatteryProvider for StandardHidBatteryProvider {
                 .clone()
                 .unwrap_or_else(|| format!("Wireless Device ({:04X}:{:04X})", dev.vendor_id, dev.product_id));
 
-            let conn = if dev.device_path.to_ascii_lowercase().contains("bth") {
+            let conn = if hid::is_bluetooth_hid_path(&dev.device_path) {
                 ConnectionKind::Bluetooth
             } else {
                 ConnectionKind::UsbDongle

@@ -63,20 +63,14 @@ impl BatteryProvider for NintendoControllerProvider {
                 }
             }
 
-            let Some((pct, state, is_usb_power)) = parsed else {
+            let Some((pct, state, _is_usb_power)) = parsed else {
                 continue;
             };
 
             idx += 1;
             let serial = dev.serial_number.clone().unwrap_or_else(|| idx.to_string());
-            let is_bt = dev.device_path.to_ascii_lowercase().contains("bth");
-            let conn = if is_bt {
-                ConnectionKind::Bluetooth
-            } else if is_usb_power || dev.product_id == PID_JOYCON_GRIP {
-                ConnectionKind::Wired
-            } else {
-                ConnectionKind::Wired
-            };
+            let is_bt = hid::is_bluetooth_hid_path(&dev.device_path);
+            let conn = if is_bt { ConnectionKind::Bluetooth } else { ConnectionKind::Wired };
 
             results.push(DeviceBatteryInfo {
                 id: format!("nintendo:{:04X}:{serial}", dev.product_id),

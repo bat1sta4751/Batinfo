@@ -479,6 +479,23 @@ pub fn get_dpi_for_window(hwnd: Hwnd) -> u32 {
     96
 }
 
+pub fn adjust_window_rect_for_dpi(rc: &mut Rect, style: u32, ex_style: u32, dpi: u32) {
+    type AdjForDpiFn = unsafe extern "system" fn(*mut Rect, u32, i32, u32, u32) -> i32;
+    static FN: OnceLock<Option<AdjForDpiFn>> = OnceLock::new();
+    let f = *FN.get_or_init(|| {
+        let user32 = load_library("user32.dll");
+        unsafe { load_proc(user32, b"AdjustWindowRectExForDpi\0") }
+    });
+    if let Some(func) = f {
+        if unsafe { func(rc, style, 0, ex_style, dpi) } != 0 {
+            return;
+        }
+    }
+    unsafe {
+        let _ = AdjustWindowRectEx(rc, style, 0, ex_style);
+    }
+}
+
 pub fn apply_modern_window_style(
     hwnd: Hwnd,
     dark_mode: bool,

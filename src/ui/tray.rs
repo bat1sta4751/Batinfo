@@ -50,6 +50,7 @@ struct TrayHostState {
     active_icons: HashMap<u32, ActiveTraySlot>,
     alerted_devices: HashSet<String>,
     dev_notify: Handle,
+    taskbar_created_msg: u32,
 }
 
 pub fn run_tray_app() {
@@ -115,6 +116,9 @@ pub fn run_tray_app() {
         .map(|g| win32::register_hid_notifications(hwnd, g))
         .unwrap_or(std::ptr::null_mut());
 
+    let taskbar_created_wide = to_wide("TaskbarCreated");
+    let taskbar_created_msg = unsafe { win32::RegisterWindowMessageW(taskbar_created_wide.as_ptr()) };
+
     let mut state = Box::new(TrayHostState {
         hwnd,
         settings,
@@ -123,6 +127,7 @@ pub fn run_tray_app() {
         active_icons: HashMap::new(),
         alerted_devices: HashSet::new(),
         dev_notify,
+        taskbar_created_msg,
     });
 
     sync_tray_icons(&mut state);
@@ -237,6 +242,17 @@ unsafe extern "system" fn tray_wnd_proc(hwnd: Hwnd, msg: u32, wparam: usize, lpa
             unsafe {
                 win32::PostQuitMessage(0);
             }
+            0
+        }
+        _ if state.taskbar_created_msg != 0 && msg == state.taskbar_created_msg => {
+            for (_, slot) in state.active_icons.drain() {
+                if !slot.hicon.is_null() {
+                    unsafe {
+                        win32::DestroyIcon(slot.hicon);
+                    }
+                }
+            }
+            sync_tray_icons(state);
             0
         }
         _ => unsafe { win32::DefWindowProcW(hwnd, msg, wparam, lparam) },
@@ -400,8 +416,8 @@ pub fn evaluate_low_battery_alerts(
             continue;
         }
 
-        // Never fire low-battery notifications for stale remembered percentages of disconnected devices
-        if dev.is_last_known {
+        // Never fire low-battery notifications for offline or stale remembered percentages
+        if !dev.is_online || dev.is_last_known {
             continue;
         }
 
@@ -591,12 +607,12 @@ pub fn build_tray_tooltip(selected: &[DeviceBatteryInfo]) -> String {
     let mut out = String::new();
     for d in selected {
         let mut line = format!("{}: {}", d.name, d.status_label());
-        if line.len() > 120 {
-            line.truncate(117);
+        if line.chars().count() > 120 {
+            line = line.chars().take(117).collect::<String>();
             line.push_str("...");
         }
         if !out.is_empty() {
-            if out.len() + 1 + line.len() > 120 {
+            if out.chars().count() + 1 + line.chars().count() > 120 {
                 out.push_str("\n+ more...");
                 break;
             }

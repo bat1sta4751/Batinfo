@@ -50,6 +50,27 @@ impl AttackSharkProvider {
         }
         drop(listeners);
 
+        // Seed synchronously once before spawning so the first poll sees the battery immediately
+        if !self.beken_cache.lock().unwrap().contains_key(canonical_id) {
+            let handle = hid::open_device(device_path, true, false, true);
+            if handle.is_valid() {
+                let mut seed = vec![0u8; input_len.max(5)];
+                seed[0] = 0x03;
+                if hid::get_input_report(&handle, &mut seed) {
+                    if let Some((pct, st)) = parse_beken_report03(&seed) {
+                        self.beken_cache.lock().unwrap().insert(
+                            canonical_id.to_string(),
+                            CachedReading {
+                                percent: pct,
+                                charge_state: st,
+                                seen_at: Instant::now(),
+                            },
+                        );
+                    }
+                }
+            }
+        }
+
         let path = device_path.to_string();
         let id = canonical_id.to_string();
         let cache = Arc::clone(&self.beken_cache);

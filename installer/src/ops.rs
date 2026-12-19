@@ -210,7 +210,9 @@ pub fn validate_install_dir(raw: &str) -> Result<PathBuf, String> {
         return Err("Please enter an installation folder.".to_string());
     }
     let bad_chars = ['<', '>', '|', '"', '?', '*'];
-    if trimmed.chars().any(|c| bad_chars.contains(&c)) {
+    if trimmed.chars().any(|c| bad_chars.contains(&c))
+        || trimmed.char_indices().any(|(idx, c)| c == ':' && idx != 1)
+    {
         return Err("Install path contains invalid characters.".to_string());
     }
     let path = PathBuf::from(trimmed);
@@ -379,7 +381,8 @@ where
     });
     if let Ok(self_exe) = std::env::current_exe() {
         if !same_path(&self_exe, &uninstall_path) {
-            let _ = fs::copy(&self_exe, &uninstall_path);
+            fs::copy(&self_exe, &uninstall_path)
+                .map_err(|e| format!("Could not install Uninstall.exe: {e}"))?;
         }
     }
 
@@ -489,19 +492,6 @@ where
         let _ = fs::remove_file(&uninstall_exe);
         // Remove the install folder only if empty (safe for custom folders)
         let _ = fs::remove_dir(install_dir);
-    } else {
-        // Defer removal of Uninstall.exe and the directory (only if empty via `rmdir` without `/S`)
-        let uninst_str = uninstall_exe.to_string_lossy().replace('"', "");
-        let dir_str = install_dir.to_string_lossy().replace('"', "");
-        let _ = Command::new("cmd.exe")
-            .args([
-                "/C",
-                &format!(
-                    "ping 127.0.0.1 -n 3 >NUL & del /F /Q \"{uninst_str}\" >NUL 2>&1 & rmdir \"{dir_str}\" >NUL 2>&1"
-                ),
-            ])
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn();
     }
 
     on_progress(ProgressEvent {
@@ -510,6 +500,35 @@ where
         status: "Batinfo has been uninstalled.".to_string(),
     });
     Ok(())
+}
+
+/// Removes `Uninstall.exe` and (if empty) `install_dir`. When invoked from `Uninstall.exe`
+/// itself, spawns a hidden retry loop so deletion succeeds after the process exits.
+pub fn schedule_self_delete(install_dir: &Path) {
+    let uninstall_exe = install_dir.join("Uninstall.exe");
+    let is_self_in_dir = std::env::current_exe()
+        .ok()
+        .as_deref()
+        .map(|s| same_path(s, &uninstall_exe))
+        .unwrap_or(false);
+
+    if !is_self_in_dir {
+        let _ = fs::remove_file(&uninstall_exe);
+        let _ = fs::remove_dir(install_dir);
+        return;
+    }
+
+    let uninst_str = uninstall_exe.to_string_lossy().replace('"', "");
+    let dir_str = install_dir.to_string_lossy().replace('"', "");
+    let _ = Command::new("cmd.exe")
+        .args([
+            "/C",
+            &format!(
+                "for /L %i in (1,1,15) do (ping 127.0.0.1 -n 2 >NUL & del /F /Q \"{uninst_str}\" >NUL 2>&1 & if not exist \"{uninst_str}\" (rmdir \"{dir_str}\" >NUL 2>&1 & exit /b))"
+            ),
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn();
 }
 
 fn same_path(a: &Path, b: &Path) -> bool {
@@ -557,6 +576,7 @@ mod tests {
         assert!(validate_install_dir("relative\\Batinfo").is_err());
         assert!(validate_install_dir(r"C:\").is_err());
         assert!(validate_install_dir(r"C:\Apps\Bat*info").is_err());
+        assert!(validate_install_dir(r"C:\Apps\Bad:Dir").is_err());
 
         let ok = validate_install_dir(r"C:\Users\Alice\AppData\Local\Programs\Batinfo");
         assert!(ok.is_ok());

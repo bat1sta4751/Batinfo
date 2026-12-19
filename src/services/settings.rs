@@ -262,8 +262,21 @@ impl SettingsService {
     }
 
     pub fn remember_device_name(&self, device_id: &str, name: &str) {
-        let mut guard = self.inner.lock().unwrap();
-        upsert_ci(&mut guard.known_device_names, device_id, name.to_string());
+        let snapshot = {
+            let mut guard = self.inner.lock().unwrap();
+            let unchanged = guard
+                .known_device_names
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(device_id))
+                .map(|(_, v)| v == name)
+                .unwrap_or(false);
+            if unchanged {
+                return;
+            }
+            upsert_ci(&mut guard.known_device_names, device_id, name.to_string());
+            guard.clone()
+        };
+        save_settings(&self.path, &snapshot);
     }
 
     pub fn is_device_ignored(&self, device_id: &str) -> bool {
@@ -394,6 +407,13 @@ fn save_settings(path: &Path, settings: &AppSettings) {
         let _ = fs::create_dir_all(parent);
     }
     let json = serialize_settings(settings);
+    let tmp = path.with_extension("json.tmp");
+    if fs::write(&tmp, &json).is_ok() {
+        if fs::rename(&tmp, path).is_ok() {
+            return;
+        }
+        let _ = fs::remove_file(&tmp);
+    }
     let _ = fs::write(path, json);
 }
 

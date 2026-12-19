@@ -29,6 +29,7 @@ impl BatteryProvider for BluetoothPnpProvider {
             group.sort_by_key(|d| {
                 (
                     if d.is_connected { 0 } else { 1 },
+                    if d.battery_percent == 0 { 1 } else { 0 },
                     if d.name.to_ascii_lowercase().contains("hands-free") { 1 } else { 0 },
                     d.name.len(),
                 )

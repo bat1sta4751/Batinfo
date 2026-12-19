@@ -199,12 +199,13 @@ fn auto_detect_corsair(dev: &HidDeviceDescriptor) -> Option<(String, PeripheralK
         || lower.contains("slipstream")
     {
         let k = classify_device(Some(raw), 0, 0);
-        let clean = raw
-            .replace(" Wireless Receiver", "")
-            .replace(" Dongle", "")
-            .replace(" Receiver", "")
-            .trim()
-            .to_string();
+        let mut clean = raw.to_string();
+        for suffix in [" Wireless Receiver", " USB Receiver", " Dongle", " Receiver"] {
+            if clean.len() > suffix.len() && clean[clean.len() - suffix.len()..].eq_ignore_ascii_case(suffix) {
+                clean.truncate(clean.len() - suffix.len());
+                clean = clean.trim().to_string();
+            }
+        }
         let is_wired = !lower.contains("dongle") && !lower.contains("receiver") && !lower.contains("slipstream");
         Some((
             clean,

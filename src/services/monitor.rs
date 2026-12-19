@@ -589,6 +589,9 @@ pub fn merge_into_cache(
         } else if dev.is_online {
             dev.is_online = false;
             dev.charge_state = ChargeState::Unknown;
+            if let Some(prev_pct) = dev.battery_percent.take() {
+                dev.offline_cached_percent = Some(prev_pct);
+            }
             changed = true;
         }
     }

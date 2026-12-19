@@ -25,7 +25,9 @@ fn main() {
     if cli.silent {
         if cli.uninstall {
             let dir = ops::resolve_uninstall_dir();
-            let _ = ops::perform_uninstall_with_progress(&dir, cli.remove_data, |_| {});
+            if ops::perform_uninstall_with_progress(&dir, cli.remove_data, |_| {}).is_ok() {
+                ops::schedule_self_delete(&dir);
+            }
         } else {
             let install_dir = cli
                 .custom_dir

@@ -22,6 +22,7 @@ impl BatteryProvider for XboxControllerProvider {
             })
             .collect();
 
+        let mut matched_idx = 0usize;
         for i in 0..4u32 {
             let Some(bat) = xinput::get_gamepad_battery(i) else {
                 continue;
@@ -30,7 +31,11 @@ impl BatteryProvider for XboxControllerProvider {
                 continue;
             }
 
-            let matched_hid = xinput_hids.get(i as usize).copied();
+            let matched_hid = xinput_hids
+                .get(i as usize)
+                .or_else(|| xinput_hids.get(matched_idx))
+                .copied();
+            matched_idx += 1;
             let vid = matched_hid.map(|h| h.vendor_id).unwrap_or(0x045E);
             let pid = matched_hid.map(|h| h.product_id).unwrap_or(0);
             let is_known_24g_dongle = vid == 0x2DC8 && matches!(pid, 0x3106 | 0x3109 | 0x310A | 0x3016);

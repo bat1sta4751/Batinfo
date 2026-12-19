@@ -19,7 +19,7 @@ struct AsusRogModel {
 fn lookup_known_asus_rog(pid: u16) -> Option<AsusRogModel> {
     let m = match pid {
         // ASUS ROG Wireless Mice (wired + 2.4GHz dongle share canonical_id so charging never duplicates)
-        0x197B | 0x197D => AsusRogModel { canonical_id: "asus:rog_gladius_iii_wireless", name: "ASUS ROG Gladius III Wireless", kind: PeripheralKind::Mouse, is_wired: true, is_omni_receiver: false },
+        0x197D => AsusRogModel { canonical_id: "asus:rog_gladius_iii_wireless", name: "ASUS ROG Gladius III Wireless", kind: PeripheralKind::Mouse, is_wired: true, is_omni_receiver: false },
         0x197F => AsusRogModel { canonical_id: "asus:rog_gladius_iii_wireless", name: "ASUS ROG Gladius III Wireless", kind: PeripheralKind::Mouse, is_wired: false, is_omni_receiver: false },
         0x1A70 => AsusRogModel { canonical_id: "asus:rog_gladius_iii_aimpoint", name: "ASUS ROG Gladius III Wireless AimPoint", kind: PeripheralKind::Mouse, is_wired: true, is_omni_receiver: false },
         0x1A72 => AsusRogModel { canonical_id: "asus:rog_gladius_iii_aimpoint", name: "ASUS ROG Gladius III Wireless AimPoint", kind: PeripheralKind::Mouse, is_wired: false, is_omni_receiver: false },
@@ -293,9 +293,11 @@ pub fn parse_asus_battery_response(resp: &[u8], expected_subcmd: u8) -> Option<(
     let pct_primary = resp[offset + 4];
     let pct_alt = resp[offset + 3];
 
-    let (pct, charging_flag) = if pct_primary <= 100 && (pct_primary > 0 || pct_alt == 0) {
-        let chg = resp.get(offset + 9).copied().unwrap_or(0) != 0
-            || resp.get(offset + 2).copied().unwrap_or(0) == 1 && pct_primary > 0 && resp.get(offset + 9).copied().unwrap_or(0) != 0;
+    // Compact layout: pct in offset+3 (> 1) and charging flag (0 or 1) in offset+4
+    let (pct, charging_flag) = if pct_primary <= 1 && pct_alt > 1 && pct_alt <= 100 {
+        (pct_alt, pct_primary == 1)
+    } else if pct_primary <= 100 {
+        let chg = resp.get(offset + 9).copied().unwrap_or(0) != 0;
         (pct_primary, chg)
     } else if pct_alt <= 100 && pct_alt > 0 {
         let chg = resp.get(offset + 4).copied().unwrap_or(0) == 1;

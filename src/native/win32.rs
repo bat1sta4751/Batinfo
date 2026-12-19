@@ -297,6 +297,7 @@ unsafe extern "system" {
     ) -> Hwnd;
     pub fn DestroyWindow(hWnd: Hwnd) -> i32;
     pub fn DefWindowProcW(hWnd: Hwnd, msg: u32, wParam: usize, lParam: isize) -> isize;
+    pub fn RegisterWindowMessageW(lpString: *const u16) -> u32;
     pub fn GetMessageW(lpMsg: *mut Msg, hWnd: Hwnd, wMsgFilterMin: u32, wMsgFilterMax: u32) -> i32;
     pub fn TranslateMessage(lpMsg: *const Msg) -> i32;
     pub fn DispatchMessageW(lpMsg: *const Msg) -> isize;
